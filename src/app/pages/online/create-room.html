@@ -1,0 +1,33 @@
+<main class="page">
+  <h1>ルームを作る</h1>
+  <p class="lead">ホストとしてルームを作成し、表示されたコードを相手に伝えてください。</p>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  <form (submit)="submit($event)" novalidate>
+    <label for="host-name">名前</label>
+    <input
+      id="host-name"
+      type="text"
+      autocomplete="nickname"
+      [formField]="createForm.name"
+    >
+
+    <label for="question-count">問題数</label>
+    <select id="question-count" [formField]="createForm.questionCount">
+      <option value="5">5問</option>
+      <option value="10">10問</option>
+      <option value="15">15問</option>
+      <option value="20">20問</option>
+      <option value="30">30問</option>
+    </select>
+
+    <button type="submit" [disabled]="createForm().invalid() || submitting()">
+      {{ submitting() ? '作成中...' : 'ルームを作成' }}
+    </button>
+  </form>
+
+  <a class="back" routerLink="/">トップへ戻る</a>
+</main>

@@ -12,6 +12,28 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+## Online match
+
+Online play uses WebRTC. Signaling runs separately during `ng serve`:
+
+```bash
+npm run signal
+ng serve
+```
+
+The signaling server listens on `ws://localhost:4001/signal`. Create a room, share the room code, then start the match after another player joins.
+
+On Cloudflare, the same `/signal` path is handled by a Durable Object for each room. After `npm run build`, `npx wrangler dev` serves the app and signaling together.
+
+## Deploy
+
+Pushes to `main` build the app and deploy it to Cloudflare Workers. Add these repository secrets before the workflow can authenticate:
+
+- `CLOUDFLARE_API_TOKEN`: an API token with the Edit Cloudflare Workers permission, scoped to this account
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID
+
+Create the token from the [Account API tokens](https://dash.cloudflare.com/profile/api-tokens) page. Do not commit the token.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

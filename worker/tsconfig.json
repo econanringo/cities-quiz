@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "types": []
+  },
+  "include": [
+    "./**/*.ts",
+    "./**/*.d.ts",
+    "../worker-configuration.d.ts",
+    "../src/app/models/signal-protocol.ts",
+    "../src/app/online/room-code.ts"
+  ]
+}

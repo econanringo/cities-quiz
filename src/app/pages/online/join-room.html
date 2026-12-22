@@ -1,0 +1,33 @@
+<main class="page">
+  <h1>コードで参加する</h1>
+  <p class="lead">ホストから聞いたルームコードを入力してください。</p>
+
+  @if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+  }
+
+  <form (submit)="submit($event)" novalidate>
+    <label for="guest-name">名前</label>
+    <input
+      id="guest-name"
+      type="text"
+      autocomplete="nickname"
+      [formField]="joinForm.name"
+    >
+
+    <label for="room-code">ルームコード</label>
+    <input
+      id="room-code"
+      type="text"
+      autocapitalize="characters"
+      autocomplete="off"
+      [formField]="joinForm.roomCode"
+    >
+
+    <button type="submit" [disabled]="joinForm().invalid() || submitting()">
+      {{ submitting() ? '参加中...' : '参加する' }}
+    </button>
+  </form>
+
+  <a class="back" routerLink="/">トップへ戻る</a>
+</main>

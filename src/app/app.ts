@@ -1,18 +1,10 @@
-import { Component, inject } from '@angular/core';
-import { AsyncPipe } from '@angular/common';
-import { MunicipalityService } from './services/municipality.service';
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
-  imports: [AsyncPipe],
+  imports: [RouterOutlet],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })
-export class App {
-
-  private readonly municipalityService =
-    inject(MunicipalityService);
-
-  readonly municipalities$ =
-    this.municipalityService.getAll();
-}
+export class App {}

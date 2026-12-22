@@ -1,0 +1,143 @@
+<main class="page">
+  <h1>オンライン対戦</h1>
+
+  @if (match.hostLeft()) {
+    <p class="error" role="alert">{{ match.error() }}</p>
+    <a class="button-link" routerLink="/">トップへ戻る</a>
+  } @else if (!state()) {
+    <p aria-live="polite">
+      {{ match.phase() === 'connecting' ? '対戦相手と接続しています...' : '試合データを待っています。' }}
+    </p>
+    @if (match.error()) {
+      <p class="error" role="alert">{{ match.error() }}</p>
+    }
+    <button class="secondary" type="button" (click)="leave()">退出する</button>
+  } @else if (state(); as current) {
+    <p class="lead" aria-live="polite">{{ statusText() }}</p>
+
+    @if (match.error()) {
+      <p class="error" role="alert">{{ match.error() }}</p>
+    }
+
+    <div class="stats">
+      <div>
+        <small>問題</small>
+        <strong>{{ current.round }} / {{ current.questionCount }}</strong>
+      </div>
+      <div>
+        <small>番号指定</small>
+        <strong>{{ current.phase === 'finished' ? '終了' : picker()?.name }}</strong>
+      </div>
+      <div>
+        <small>ルーム</small>
+        <strong>{{ match.roomCode() }}</strong>
+      </div>
+    </div>
+
+    <ul class="players" aria-label="得点">
+      @for (player of current.players; track player.id) {
+        <li>
+          {{ player.name }}: {{ player.score }}点
+          @if (!player.connected) {
+            （切断）
+          }
+        </li>
+      }
+    </ul>
+
+    @if (current.phase === 'finished') {
+      <section class="card">
+        <h2>試合終了</h2>
+        <p>
+          勝者:
+          {{ winners().length === 1 ? winners()[0].name : '引き分け' }}
+        </p>
+        <ul class="players">
+          @for (player of current.players; track player.id) {
+            <li>{{ player.name }}: {{ player.score }}点</li>
+          }
+        </ul>
+      </section>
+    } @else {
+      @if (current.municipality; as municipality) {
+        <section class="question">
+          <p>番号 {{ municipality.id }} の市町村がある都道府県は？</p>
+          <ruby>
+            {{ municipality.name }}
+            <rt>{{ municipality.readings.join('・') }}</rt>
+          </ruby>
+        </section>
+      }
+
+      @if (current.phase === 'picking' && canPick()) {
+        <form (submit)="submitPick($event)" novalidate>
+          <label for="municipality-id">市町村の番号（1〜1692）</label>
+          <input
+            #pickInput
+            id="municipality-id"
+            type="number"
+            inputmode="numeric"
+            [formField]="pickForm.municipalityId"
+          >
+          <button type="submit" [disabled]="pickForm().invalid()">この番号で出題</button>
+        </form>
+      }
+
+      @if (current.phase === 'answering' && canAnswer()) {
+        <form (submit)="submitAnswer($event)" novalidate>
+          <label for="match-answer">都道府県名</label>
+          <input
+            #answerInput
+            id="match-answer"
+            type="text"
+            autocomplete="off"
+            [formField]="answerForm.text"
+          >
+          <button type="submit" [disabled]="answerForm().invalid()">回答する</button>
+        </form>
+      }
+
+      @if (current.attempts.length > 0 && current.phase === 'answering') {
+        <section class="feedback incorrect" aria-live="polite">
+          <h2>不正解</h2>
+          <p>回答権が次の人に移りました。</p>
+        </section>
+      }
+
+      @if (current.phase === 'reveal' && current.lastResult; as result) {
+        <section
+          class="feedback"
+          [class.correct]="!!result.winnerId"
+          [class.incorrect]="!result.winnerId"
+          aria-live="polite">
+          <h2>{{ result.winnerId ? '正解！' : 'パス' }}</h2>
+          <p>正解：{{ result.prefectures.join('・') }}</p>
+          @if (result.winnerId) {
+            <p>{{ playerName(result.winnerId) }}が得点しました。</p>
+          } @else {
+            <p>全員が誤答したため、この問題はパスです。</p>
+          }
+          <ul class="attempts">
+            @for (attempt of result.attempts; track attempt.playerId) {
+              <li>
+                {{ playerName(attempt.playerId) }}:
+                {{ attempt.answer }}
+                （{{ attempt.correct ? '正解' : '不正解' }}）
+              </li>
+            }
+          </ul>
+        </section>
+
+        @if (match.isHost()) {
+          <button type="button" (click)="continueRound()">
+            {{ current.round === current.questionCount ? '結果を見る' : '次の問題へ' }}
+          </button>
+        } @else {
+          <p>ホストが次へ進めるまで待っています。</p>
+        }
+      }
+    }
+
+    <button class="secondary" type="button" (click)="leave()">退出する</button>
+  }
+</main>

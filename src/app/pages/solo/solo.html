@@ -1,0 +1,134 @@
+<main class="game">
+
+  <h1>市町村クイズ</h1>
+  <p><a routerLink="/">トップへ戻る</a></p>
+
+  @if (loading()) {
+
+    <p>データを読み込み中...</p>
+
+  } @else if (error()) {
+
+    <p>{{ error() }}</p>
+
+  } @else if (game.total() === 0) {
+
+    <p>出題データがありません。</p>
+
+  } @else if (game.isFinished()) {
+
+    <section class="result">
+
+      <h2>ゲーム終了！</h2>
+
+      <p>
+        {{ game.total() }}問中
+        {{ game.score() }}問正解
+      </p>
+
+      <h2>正答率 {{ game.accuracy() }}%</h2>
+
+      <button (click)="game.restart()">
+        もう一度プレイ
+      </button>
+
+    </section>
+
+  } @else {
+
+    <div class="stats">
+
+      <div>
+        <small>問題番号</small>
+        <strong>
+          {{ game.currentIndex() + 1 }}
+          / {{ game.total() }}
+        </strong>
+      </div>
+
+      <div>
+        <small>正解数</small>
+        <strong>{{ game.score() }}</strong>
+      </div>
+
+      <div>
+        <small>正答率</small>
+        <strong>{{ game.accuracy() }}%</strong>
+      </div>
+
+    </div>
+
+    <progress
+      [value]="game.answeredCount()"
+      [max]="game.total()">
+    </progress>
+
+    @if (game.currentQuestion(); as question) {
+
+      <section class="question">
+
+        <p>この市町村がある都道府県は？</p>
+
+        <ruby>
+          {{ question.name }}
+          <rt>{{ question.readings.join('・') }}</rt>
+        </ruby>
+
+      </section>
+
+      <form (ngSubmit)="game.submit()">
+
+        <input
+          type="text"
+          name="answer"
+          placeholder="都道府県名を入力"
+          autocomplete="off"
+          [ngModel]="game.answer()"
+          (ngModelChange)="game.answer.set($event)"
+          [disabled]="game.isAnswered()"
+        >
+
+        @if (!game.isAnswered()) {
+
+          <button
+            type="submit"
+            [disabled]="!game.answer().trim()">
+            回答する
+          </button>
+
+        }
+
+      </form>
+
+      @if (game.isAnswered()) {
+
+        <div
+          class="feedback"
+          [class.correct]="game.isCorrect()"
+          [class.incorrect]="!game.isCorrect()">
+
+          <h2>
+            {{ game.isCorrect() ? '正解！' : '不正解' }}
+          </h2>
+
+          <p>
+            正解：{{ question.prefectures.join('・') }}
+          </p>
+
+        </div>
+
+        <button (click)="game.next()">
+          {{
+            game.currentIndex() + 1 === game.total()
+              ? '結果を見る'
+              : '次の問題へ'
+          }}
+        </button>
+
+      }
+
+    }
+
+  }
+
+</main>
