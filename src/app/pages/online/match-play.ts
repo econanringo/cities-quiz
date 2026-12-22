@@ -9,12 +9,32 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormField, form, required } from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import { MatCard, MatCardContent, MatCardHeader, MatCardTitle } from '@angular/material/card';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatList, MatListItem } from '@angular/material/list';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatchService } from '../../services/match.service';
 import { matchWinners } from '../../online/match-engine';
 
 @Component({
   selector: 'app-match-play',
-  imports: [FormField, RouterLink],
+  imports: [
+    FormField,
+    RouterLink,
+    MatButton,
+    MatCard,
+    MatCardHeader,
+    MatCardTitle,
+    MatCardContent,
+    MatFormField,
+    MatLabel,
+    MatInput,
+    MatList,
+    MatListItem,
+    MatProgressSpinner
+  ],
   templateUrl: './match-play.html',
   styleUrl: './online.scss'
 })

@@ -1,10 +1,22 @@
 import { Component, effect, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { MatButton } from '@angular/material/button';
+import { MatCard, MatCardContent, MatCardHeader, MatCardTitle } from '@angular/material/card';
+import { MatList, MatListItem } from '@angular/material/list';
 import { MatchService } from '../../services/match.service';
 
 @Component({
   selector: 'app-lobby',
-  imports: [RouterLink],
+  imports: [
+    RouterLink,
+    MatButton,
+    MatCard,
+    MatCardHeader,
+    MatCardTitle,
+    MatCardContent,
+    MatList,
+    MatListItem
+  ],
   templateUrl: './lobby.html',
   styleUrl: './online.scss'
 })

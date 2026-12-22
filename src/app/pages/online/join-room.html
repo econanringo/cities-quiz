@@ -3,31 +3,46 @@
   <p class="lead">ホストから聞いたルームコードを入力してください。</p>
 
   @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
+    <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
+      <mat-card-content>{{ error() }}</mat-card-content>
+    </mat-card>
   }
 
-  <form (submit)="submit($event)" novalidate>
-    <label for="guest-name">名前</label>
-    <input
-      id="guest-name"
-      type="text"
-      autocomplete="nickname"
-      [formField]="joinForm.name"
-    >
+  <form class="stack" (submit)="submit($event)" novalidate>
+    <mat-form-field class="full-width">
+      <mat-label>名前</mat-label>
+      <input
+        matInput
+        id="guest-name"
+        type="text"
+        autocomplete="nickname"
+        [formField]="joinForm.name"
+      >
+    </mat-form-field>
 
-    <label for="room-code">ルームコード</label>
-    <input
-      id="room-code"
-      type="text"
-      autocapitalize="characters"
-      autocomplete="off"
-      [formField]="joinForm.roomCode"
-    >
+    <mat-form-field class="full-width">
+      <mat-label>ルームコード</mat-label>
+      <input
+        matInput
+        id="room-code"
+        type="text"
+        autocapitalize="characters"
+        autocomplete="off"
+        [formField]="joinForm.roomCode"
+      >
+    </mat-form-field>
 
-    <button type="submit" [disabled]="joinForm().invalid() || submitting()">
+    <button
+      matButton="filled"
+      class="full-width"
+      type="submit"
+      [disabled]="joinForm().invalid() || submitting()">
       {{ submitting() ? '参加中...' : '参加する' }}
     </button>
   </form>
 
-  <a class="back" routerLink="/">トップへ戻る</a>
+  <a matButton="text" routerLink="/" class="back-link">
+    <mat-icon>arrow_back</mat-icon>
+    トップへ戻る
+  </a>
 </main>

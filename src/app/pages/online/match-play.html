@@ -2,134 +2,178 @@
   <h1>オンライン対戦</h1>
 
   @if (match.hostLeft()) {
-    <p class="error" role="alert">{{ match.error() }}</p>
-    <a class="button-link" routerLink="/">トップへ戻る</a>
+    <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
+      <mat-card-content>{{ match.error() }}</mat-card-content>
+    </mat-card>
+    <a matButton="filled" routerLink="/">トップへ戻る</a>
   } @else if (!state()) {
-    <p aria-live="polite">
-      {{ match.phase() === 'connecting' ? '対戦相手と接続しています...' : '試合データを待っています。' }}
-    </p>
+    <div class="center-status">
+      <mat-progress-spinner mode="indeterminate" diameter="40" aria-label="接続中"></mat-progress-spinner>
+      <p aria-live="polite">
+        {{ match.phase() === 'connecting' ? '対戦相手と接続しています...' : '試合データを待っています。' }}
+      </p>
+    </div>
     @if (match.error()) {
-      <p class="error" role="alert">{{ match.error() }}</p>
+      <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
+        <mat-card-content>{{ match.error() }}</mat-card-content>
+      </mat-card>
     }
-    <button class="secondary" type="button" (click)="leave()">退出する</button>
+    <button matButton="outlined" class="full-width" type="button" (click)="leave()">退出する</button>
   } @else if (state(); as current) {
     <p class="lead" aria-live="polite">{{ statusText() }}</p>
 
     @if (match.error()) {
-      <p class="error" role="alert">{{ match.error() }}</p>
+      <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
+        <mat-card-content>{{ match.error() }}</mat-card-content>
+      </mat-card>
     }
 
     <div class="stats">
-      <div>
-        <small>問題</small>
-        <strong>{{ current.round }} / {{ current.questionCount }}</strong>
-      </div>
-      <div>
-        <small>番号指定</small>
-        <strong>{{ current.phase === 'finished' ? '終了' : picker()?.name }}</strong>
-      </div>
-      <div>
-        <small>ルーム</small>
-        <strong>{{ match.roomCode() }}</strong>
-      </div>
+      <mat-card appearance="filled" class="stat-card">
+        <mat-card-content>
+          <small>問題</small>
+          <strong>{{ current.round }} / {{ current.questionCount }}</strong>
+        </mat-card-content>
+      </mat-card>
+      <mat-card appearance="filled" class="stat-card">
+        <mat-card-content>
+          <small>番号指定</small>
+          <strong>{{ current.phase === 'finished' ? '終了' : picker()?.name }}</strong>
+        </mat-card-content>
+      </mat-card>
+      <mat-card appearance="filled" class="stat-card">
+        <mat-card-content>
+          <small>ルーム</small>
+          <strong>{{ match.roomCode() }}</strong>
+        </mat-card-content>
+      </mat-card>
     </div>
 
-    <ul class="players" aria-label="得点">
-      @for (player of current.players; track player.id) {
-        <li>
-          {{ player.name }}: {{ player.score }}点
-          @if (!player.connected) {
-            （切断）
+    <mat-card appearance="outlined">
+      <mat-card-content>
+        <mat-list aria-label="得点">
+          @for (player of current.players; track player.id) {
+            <mat-list-item>
+              {{ player.name }}: {{ player.score }}点
+              @if (!player.connected) {
+                （切断）
+              }
+            </mat-list-item>
           }
-        </li>
-      }
-    </ul>
+        </mat-list>
+      </mat-card-content>
+    </mat-card>
 
     @if (current.phase === 'finished') {
-      <section class="card">
-        <h2>試合終了</h2>
-        <p>
-          勝者:
-          {{ winners().length === 1 ? winners()[0].name : '引き分け' }}
-        </p>
-        <ul class="players">
-          @for (player of current.players; track player.id) {
-            <li>{{ player.name }}: {{ player.score }}点</li>
-          }
-        </ul>
-      </section>
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>試合終了</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p>
+            勝者:
+            {{ winners().length === 1 ? winners()[0].name : '引き分け' }}
+          </p>
+          <mat-list>
+            @for (player of current.players; track player.id) {
+              <mat-list-item>{{ player.name }}: {{ player.score }}点</mat-list-item>
+            }
+          </mat-list>
+        </mat-card-content>
+      </mat-card>
     } @else {
       @if (current.municipality; as municipality) {
-        <section class="question">
-          <p>番号 {{ municipality.id }} の市がある都道府県は？</p>
-          <ruby>
-            {{ municipality.name }}
-            <rt>{{ municipality.readings.join('・') }}</rt>
-          </ruby>
-        </section>
+        <mat-card appearance="outlined" class="question-card">
+          <mat-card-content>
+            <p>番号 {{ municipality.id }} の市がある都道府県は？</p>
+            <ruby>
+              {{ municipality.name }}
+              <rt>{{ municipality.readings.join('・') }}</rt>
+            </ruby>
+          </mat-card-content>
+        </mat-card>
       }
 
       @if (current.phase === 'picking' && canPick()) {
-        <form (submit)="submitPick($event)" novalidate>
-          <label for="municipality-id">市の番号（1〜{{ match.municipalityCount() }}）</label>
-          <input
-            #pickInput
-            id="municipality-id"
-            type="number"
-            inputmode="numeric"
-            [formField]="pickForm.municipalityId"
-          >
-          <button type="submit" [disabled]="pickForm().invalid()">この番号で出題</button>
+        <form class="stack" (submit)="submitPick($event)" novalidate>
+          <mat-form-field class="full-width">
+            <mat-label>市の番号（1〜{{ match.municipalityCount() }}）</mat-label>
+            <input
+              #pickInput
+              matInput
+              id="municipality-id"
+              type="number"
+              inputmode="numeric"
+              [formField]="pickForm.municipalityId"
+            >
+          </mat-form-field>
+          <button matButton="filled" class="full-width" type="submit" [disabled]="pickForm().invalid()">
+            この番号で出題
+          </button>
         </form>
       }
 
       @if (current.phase === 'answering' && canAnswer()) {
-        <form (submit)="submitAnswer($event)" novalidate>
-          <label for="match-answer">都道府県名</label>
-          <input
-            #answerInput
-            id="match-answer"
-            type="text"
-            autocomplete="off"
-            [formField]="answerForm.text"
-          >
-          <button type="submit" [disabled]="answerForm().invalid()">回答する</button>
+        <form class="stack" (submit)="submitAnswer($event)" novalidate>
+          <mat-form-field class="full-width">
+            <mat-label>都道府県名</mat-label>
+            <input
+              #answerInput
+              matInput
+              id="match-answer"
+              type="text"
+              autocomplete="off"
+              [formField]="answerForm.text"
+            >
+          </mat-form-field>
+          <button matButton="filled" class="full-width" type="submit" [disabled]="answerForm().invalid()">
+            回答する
+          </button>
         </form>
       }
 
       @if (current.attempts.length > 0 && current.phase === 'answering') {
-        <section class="feedback incorrect" aria-live="polite">
-          <h2>不正解</h2>
-          <p>回答権が次の人に移りました。</p>
-        </section>
+        <mat-card appearance="filled" class="feedback-card incorrect" aria-live="polite">
+          <mat-card-header>
+            <mat-card-title>不正解</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <p>回答権が次の人に移りました。</p>
+          </mat-card-content>
+        </mat-card>
       }
 
       @if (current.phase === 'reveal' && current.lastResult; as result) {
-        <section
-          class="feedback"
+        <mat-card
+          appearance="filled"
+          class="feedback-card"
           [class.correct]="!!result.winnerId"
           [class.incorrect]="!result.winnerId"
           aria-live="polite">
-          <h2>{{ result.winnerId ? '正解！' : 'パス' }}</h2>
-          <p>正解：{{ result.prefectures.join('・') }}</p>
-          @if (result.winnerId) {
-            <p>{{ playerName(result.winnerId) }}が得点しました。</p>
-          } @else {
-            <p>全員が誤答したため、この問題はパスです。</p>
-          }
-          <ul class="attempts">
-            @for (attempt of result.attempts; track attempt.playerId) {
-              <li>
-                {{ playerName(attempt.playerId) }}:
-                {{ attempt.answer }}
-                （{{ attempt.correct ? '正解' : '不正解' }}）
-              </li>
+          <mat-card-header>
+            <mat-card-title>{{ result.winnerId ? '正解！' : 'パス' }}</mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <p>正解：{{ result.prefectures.join('・') }}</p>
+            @if (result.winnerId) {
+              <p>{{ playerName(result.winnerId) }}が得点しました。</p>
+            } @else {
+              <p>全員が誤答したため、この問題はパスです。</p>
             }
-          </ul>
-        </section>
+            <ul class="attempts">
+              @for (attempt of result.attempts; track attempt.playerId) {
+                <li>
+                  {{ playerName(attempt.playerId) }}:
+                  {{ attempt.answer }}
+                  （{{ attempt.correct ? '正解' : '不正解' }}）
+                </li>
+              }
+            </ul>
+          </mat-card-content>
+        </mat-card>
 
         @if (match.isHost()) {
-          <button type="button" (click)="continueRound()">
+          <button matButton="filled" class="full-width" type="button" (click)="continueRound()">
             {{ current.round === current.questionCount ? '結果を見る' : '次の問題へ' }}
           </button>
         } @else {
@@ -138,6 +182,8 @@
       }
     }
 
-    <button class="secondary" type="button" (click)="leave()">退出する</button>
+    <div class="page-actions">
+      <button matButton="outlined" class="full-width" type="button" (click)="leave()">退出する</button>
+    </div>
   }
 </main>

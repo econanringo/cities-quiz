@@ -1,6 +1,145 @@
-/* You can add global styles to this file, and also import other style files */
+// Include theming for Angular Material with `mat.theme()`.
+// This Sass mixin will define CSS variables that are used for styling Angular Material
+// components according to the Material 3 design spec.
+// Learn more about theming and how to use it for your application's
+// custom components at https://material.angular.dev/guide/theming
+@use '@angular/material' as mat;
+
+html {
+  height: 100%;
+  color-scheme: light;
+  @include mat.theme(
+    (
+      color: mat.$cyan-palette,
+      typography: (
+        plain-family: '"Google Sans", "Noto Sans JP", sans-serif',
+        brand-family: '"Google Sans", "Noto Sans JP", sans-serif',
+      ),
+      density: 0,
+    )
+  );
+  @include mat.strong-focus-indicators();
+}
+
 body {
+  background-color: var(--mat-sys-surface);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
   margin: 0;
-  background: #ffffff;
-  color: #0f172a;
+  height: 100%;
+}
+
+.page {
+  box-sizing: border-box;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.page h1 {
+  margin: 0 0 8px;
+  font: var(--mat-sys-headline-medium);
+}
+
+.lead {
+  margin: 0 0 24px;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-large);
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.stack .full-width,
+a.full-width,
+button.full-width {
+  width: 100%;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.stat-card {
+  text-align: center;
+}
+
+.stat-card small {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+}
+
+.stat-card strong {
+  display: block;
+  margin-top: 8px;
+  font: var(--mat-sys-title-large);
+}
+
+.question-card {
+  margin: 24px 0;
+  text-align: center;
+}
+
+.question-card ruby {
+  display: inline-block;
+  margin-top: 8px;
+  font: var(--mat-sys-display-small);
+  font-weight: 700;
+}
+
+.question-card rt {
+  font: var(--mat-sys-body-medium);
+  font-weight: 400;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.room-code {
+  margin: 8px 0 16px;
+  font: var(--mat-sys-display-small);
+  letter-spacing: 0.2em;
+  font-weight: 700;
+}
+
+.feedback-card {
+  margin: 16px 0;
+}
+
+.feedback-card.correct {
+  --mat-card-filled-container-color: #e8f5e9;
+  --mat-card-outlined-container-color: #e8f5e9;
+  background: #e8f5e9;
+  color: #1b5e20;
+}
+
+.feedback-card.incorrect {
+  --mat-card-filled-container-color: #fdecea;
+  --mat-card-outlined-container-color: #fdecea;
+  background: #fdecea;
+  color: #8c1d18;
+}
+
+.center-status {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 32px 0;
+}
+
+.attempts {
+  text-align: left;
+  padding-left: 20px;
+}
+
+.back-link {
+  margin-top: 16px;
 }

@@ -1,11 +1,26 @@
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormField, form, maxLength, required } from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import { MatCard, MatCardContent } from '@angular/material/card';
+import { MatFormField, MatLabel } from '@angular/material/form-field';
+import { MatIcon } from '@angular/material/icon';
+import { MatInput } from '@angular/material/input';
 import { MatchService } from '../../services/match.service';
 
 @Component({
   selector: 'app-create-room',
-  imports: [FormField, RouterLink],
+  imports: [
+    FormField,
+    RouterLink,
+    MatButton,
+    MatCard,
+    MatCardContent,
+    MatFormField,
+    MatLabel,
+    MatInput,
+    MatIcon
+  ],
   templateUrl: './create-room.html',
   styleUrl: './online.scss'
 })

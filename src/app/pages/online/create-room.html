@@ -3,31 +3,48 @@
   <p class="lead">ホストとしてルームを作成し、表示されたコードを相手に伝えてください。</p>
 
   @if (error()) {
-    <p class="error" role="alert">{{ error() }}</p>
+    <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
+      <mat-card-content>{{ error() }}</mat-card-content>
+    </mat-card>
   }
 
-  <form (submit)="submit($event)" novalidate>
-    <label for="host-name">名前</label>
-    <input
-      id="host-name"
-      type="text"
-      autocomplete="nickname"
-      [formField]="createForm.name"
-    >
+  <form class="stack" (submit)="submit($event)" novalidate>
+    <mat-form-field class="full-width">
+      <mat-label>名前</mat-label>
+      <input
+        matInput
+        id="host-name"
+        type="text"
+        autocomplete="nickname"
+        [formField]="createForm.name"
+      >
+    </mat-form-field>
 
-    <label for="question-count">問題数</label>
-    <select id="question-count" [formField]="createForm.questionCount">
-      <option value="5">5問</option>
-      <option value="10">10問</option>
-      <option value="15">15問</option>
-      <option value="20">20問</option>
-      <option value="30">30問</option>
-    </select>
+    <mat-form-field class="full-width">
+      <mat-label>問題数</mat-label>
+      <select
+        matNativeControl
+        id="question-count"
+        [formField]="createForm.questionCount">
+        <option value="5">5問</option>
+        <option value="10">10問</option>
+        <option value="15">15問</option>
+        <option value="20">20問</option>
+        <option value="30">30問</option>
+      </select>
+    </mat-form-field>
 
-    <button type="submit" [disabled]="createForm().invalid() || submitting()">
+    <button
+      matButton="filled"
+      class="full-width"
+      type="submit"
+      [disabled]="createForm().invalid() || submitting()">
       {{ submitting() ? '作成中...' : 'ルームを作成' }}
     </button>
   </form>
 
-  <a class="back" routerLink="/">トップへ戻る</a>
+  <a matButton="text" routerLink="/" class="back-link">
+    <mat-icon>arrow_back</mat-icon>
+    トップへ戻る
+  </a>
 </main>

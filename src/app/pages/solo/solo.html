@@ -1,134 +1,132 @@
-<main class="game">
-
-  <h1>市クイズ</h1>
-  <p><a routerLink="/">トップへ戻る</a></p>
+<main class="page">
+  <h1>ひとりで遊ぶ</h1>
+  <a matButton="text" routerLink="/" class="back-link">
+    <mat-icon>arrow_back</mat-icon>
+    トップへ戻る
+  </a>
 
   @if (loading()) {
-
-    <p>データを読み込み中...</p>
-
+    <div class="center-status">
+      <mat-progress-spinner mode="indeterminate" diameter="40" aria-label="データを読み込み中"></mat-progress-spinner>
+      <p>データを読み込み中...</p>
+    </div>
   } @else if (error()) {
-
-    <p>{{ error() }}</p>
-
+    <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
+      <mat-card-content>{{ error() }}</mat-card-content>
+    </mat-card>
   } @else if (game.total() === 0) {
-
     <p>出題データがありません。</p>
-
   } @else if (game.isFinished()) {
-
-    <section class="result">
-
-      <h2>ゲーム終了！</h2>
-
-      <p>
-        {{ game.total() }}問中
-        {{ game.score() }}問正解
-      </p>
-
-      <h2>正答率 {{ game.accuracy() }}%</h2>
-
-      <button (click)="game.restart()">
-        もう一度プレイ
-      </button>
-
-    </section>
-
+    <mat-card appearance="outlined">
+      <mat-card-header>
+        <mat-card-title>ゲーム終了！</mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <p>
+          {{ game.total() }}問中
+          {{ game.score() }}問正解
+        </p>
+        <p>正答率 {{ game.accuracy() }}%</p>
+      </mat-card-content>
+      <mat-card-actions>
+        <button matButton="filled" type="button" (click)="game.restart()">
+          もう一度プレイ
+        </button>
+      </mat-card-actions>
+    </mat-card>
   } @else {
-
     <div class="stats">
-
-      <div>
-        <small>問題番号</small>
-        <strong>
-          {{ game.currentIndex() + 1 }}
-          / {{ game.total() }}
-        </strong>
-      </div>
-
-      <div>
-        <small>正解数</small>
-        <strong>{{ game.score() }}</strong>
-      </div>
-
-      <div>
-        <small>正答率</small>
-        <strong>{{ game.accuracy() }}%</strong>
-      </div>
-
+      <mat-card appearance="filled" class="stat-card">
+        <mat-card-content>
+          <small>問題番号</small>
+          <strong>
+            {{ game.currentIndex() + 1 }}
+            / {{ game.total() }}
+          </strong>
+        </mat-card-content>
+      </mat-card>
+      <mat-card appearance="filled" class="stat-card">
+        <mat-card-content>
+          <small>正解数</small>
+          <strong>{{ game.score() }}</strong>
+        </mat-card-content>
+      </mat-card>
+      <mat-card appearance="filled" class="stat-card">
+        <mat-card-content>
+          <small>正答率</small>
+          <strong>{{ game.accuracy() }}%</strong>
+        </mat-card-content>
+      </mat-card>
     </div>
 
-    <progress
-      [value]="game.answeredCount()"
-      [max]="game.total()">
-    </progress>
+    <mat-progress-bar
+      mode="determinate"
+      [value]="game.progress()"
+      aria-label="クイズの進捗">
+    </mat-progress-bar>
 
     @if (game.currentQuestion(); as question) {
+      <mat-card appearance="outlined" class="question-card">
+        <mat-card-content>
+          <p>この市がある都道府県は？</p>
+          <ruby>
+            {{ question.name }}
+            <rt>{{ question.readings.join('・') }}</rt>
+          </ruby>
+        </mat-card-content>
+      </mat-card>
 
-      <section class="question">
-
-        <p>この市がある都道府県は？</p>
-
-        <ruby>
-          {{ question.name }}
-          <rt>{{ question.readings.join('・') }}</rt>
-        </ruby>
-
-      </section>
-
-      <form (ngSubmit)="game.submit()">
-
-        <input
-          type="text"
-          name="answer"
-          placeholder="都道府県名を入力"
-          autocomplete="off"
-          [ngModel]="game.answer()"
-          (ngModelChange)="game.answer.set($event)"
-          [disabled]="game.isAnswered()"
-        >
+      <form class="stack" (ngSubmit)="game.submit()">
+        <mat-form-field class="full-width">
+          <mat-label>都道府県名</mat-label>
+          <input
+            matInput
+            type="text"
+            name="answer"
+            placeholder="都道府県名を入力"
+            autocomplete="off"
+            [ngModel]="game.answer()"
+            (ngModelChange)="game.answer.set($event)"
+            [disabled]="game.isAnswered()"
+          >
+        </mat-form-field>
 
         @if (!game.isAnswered()) {
-
           <button
+            matButton="filled"
+            class="full-width"
             type="submit"
             [disabled]="!game.answer().trim()">
             回答する
           </button>
-
         }
-
       </form>
 
       @if (game.isAnswered()) {
-
-        <div
-          class="feedback"
+        <mat-card
+          appearance="filled"
+          class="feedback-card"
           [class.correct]="game.isCorrect()"
-          [class.incorrect]="!game.isCorrect()">
+          [class.incorrect]="!game.isCorrect()"
+          aria-live="polite">
+          <mat-card-header>
+            <mat-card-title>
+              {{ game.isCorrect() ? '正解！' : '不正解' }}
+            </mat-card-title>
+          </mat-card-header>
+          <mat-card-content>
+            <p>正解：{{ question.prefectures.join('・') }}</p>
+          </mat-card-content>
+        </mat-card>
 
-          <h2>
-            {{ game.isCorrect() ? '正解！' : '不正解' }}
-          </h2>
-
-          <p>
-            正解：{{ question.prefectures.join('・') }}
-          </p>
-
-        </div>
-
-        <button (click)="game.next()">
+        <button matButton="filled" class="full-width" type="button" (click)="game.next()">
           {{
             game.currentIndex() + 1 === game.total()
               ? '結果を見る'
               : '次の問題へ'
           }}
         </button>
-
       }
-
     }
-
   }
-
 </main>
