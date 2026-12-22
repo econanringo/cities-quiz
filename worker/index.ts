@@ -1,11 +1,21 @@
 import angularApp from '../dist/server/server.mjs';
 import { isValidRoomCode, normalizeRoomCode } from '../src/app/online/room-code';
+import { attachIssueContext } from './issue-context';
 
 export { QuizRoom } from './quiz-room';
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const roomCode = url.pathname === '/signal'
+      ? normalizeRoomCode(url.searchParams.get('room') ?? '')
+      : '';
+
+    attachIssueContext({
+      'url.path': url.pathname,
+      'room.code': isValidRoomCode(roomCode) ? roomCode : undefined
+    });
+
     if (url.pathname === '/signal') {
       return routeSignal(request, env, url);
     }

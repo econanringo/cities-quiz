@@ -11,6 +11,7 @@ import {
   isValidRoomCode,
   normalizeRoomCode
 } from '../src/app/online/room-code';
+import { attachIssueContext } from './issue-context';
 
 interface SocketAttachment {
   peerId: string;
@@ -56,21 +57,29 @@ export class QuizRoom extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
+    const roomCode = normalizeRoomCode(new URL(request.url).searchParams.get('room') ?? '');
+    attachIssueContext({
+      'url.path': '/signal',
+      'room.code': isValidRoomCode(roomCode) ? roomCode : undefined
+    });
+
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('WebSocket が必要です。', { status: 426 });
     }
 
-    const roomCode = normalizeRoomCode(new URL(request.url).searchParams.get('room') ?? '');
     if (!isValidRoomCode(roomCode)) {
       return new Response('ルームコードが不正です。', { status: 400 });
     }
+
+    const peerId = crypto.randomUUID();
+    attachIssueContext({ 'session.id': peerId });
 
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({
-      peerId: crypto.randomUUID(),
+      peerId,
       roomCode,
       joined: false
     } satisfies SocketAttachment);
@@ -79,6 +88,8 @@ export class QuizRoom extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    this.attachSocketContext(ws);
+
     if (typeof message !== 'string') {
       this.send(ws, { type: 'error', message: '不正なメッセージです。' });
       return;
@@ -91,6 +102,7 @@ export class QuizRoom extends DurableObject<Env> {
       return;
     }
 
+    attachIssueContext({ 'signal.message.type': clientMessage.type });
     this.pruneStalePlayers();
     this.handle(ws, clientMessage);
   }
@@ -101,6 +113,7 @@ export class QuizRoom extends DurableObject<Env> {
     reason: string,
     _wasClean: boolean
   ): Promise<void> {
+    this.attachSocketContext(ws);
     this.disconnect(ws);
     if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) {
       ws.close(code, reason);
@@ -110,7 +123,17 @@ export class QuizRoom extends DurableObject<Env> {
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
+    this.attachSocketContext(ws);
     this.disconnect(ws);
+  }
+
+  private attachSocketContext(ws: WebSocket): void {
+    const attachment = this.readAttachment(ws);
+    attachIssueContext({
+      'url.path': '/signal',
+      'room.code': attachment?.roomCode,
+      'session.id': attachment?.peerId
+    });
   }
 
   private handle(ws: WebSocket, message: ClientSignalMessage): void {
