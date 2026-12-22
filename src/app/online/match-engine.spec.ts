@@ -9,8 +9,8 @@ import {
 
 const municipalities = new Map<number, Municipality>([
   [1, { id: 1, name: '相生市', readings: ['あいおいし'], prefectures: ['兵庫県'] }],
-  [2, { id: 2, name: '愛川町', readings: ['あいかわまち'], prefectures: ['神奈川県'] }],
-  [3, { id: 3, name: '愛西市', readings: ['あいさいし'], prefectures: ['愛知県'] }]
+  [2, { id: 2, name: '愛西市', readings: ['あいさいし'], prefectures: ['愛知県'] }],
+  [3, { id: 3, name: '明石市', readings: ['あかしし'], prefectures: ['兵庫県'] }]
 ]);
 
 const lookup = (id: number) => municipalities.get(id);

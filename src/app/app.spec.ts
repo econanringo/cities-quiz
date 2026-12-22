@@ -26,6 +26,6 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('市町村クイズ');
+    expect(compiled.querySelector('h1')?.textContent).toContain('市クイズ');
   });
 });

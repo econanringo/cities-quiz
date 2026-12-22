@@ -84,8 +84,8 @@ export function pickMunicipality(
     return { state, error: '番号を指定できるのは手番の人だけです。' };
   }
 
-  if (!Number.isInteger(municipalityId) || municipalityId < 1 || municipalityId > 1692) {
-    return { state, error: '番号は 1 から 1692 の整数で指定してください。' };
+  if (!Number.isInteger(municipalityId) || municipalityId < 1) {
+    return { state, error: '番号は 1 以上の整数で指定してください。' };
   }
 
   if (state.usedIds.includes(municipalityId)) {
@@ -94,7 +94,7 @@ export function pickMunicipality(
 
   const municipality = lookup(municipalityId);
   if (!municipality) {
-    return { state, error: 'その番号の市町村が見つかりません。' };
+    return { state, error: 'その番号の市が見つかりません。' };
   }
 
   return {

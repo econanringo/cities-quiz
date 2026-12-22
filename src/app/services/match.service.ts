@@ -33,6 +33,7 @@ export class MatchService {
   readonly match = signal<MatchState | null>(null);
   readonly error = signal('');
   readonly hostLeft = signal(false);
+  readonly municipalityCount = signal(0);
 
   readonly isHost = computed(() =>
     this.localPlayerId() !== '' && this.localPlayerId() === this.hostId()
@@ -198,6 +199,7 @@ export class MatchService {
       this.municipalities.getAll().subscribe({ next: resolve, error: reject });
     });
     this.municipalityMap = new Map(list.map(item => [item.id, item]));
+    this.municipalityCount.set(list.length);
   }
 
   private waitForLobby(): Promise<void> {

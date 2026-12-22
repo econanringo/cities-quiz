@@ -61,7 +61,7 @@
     } @else {
       @if (current.municipality; as municipality) {
         <section class="question">
-          <p>番号 {{ municipality.id }} の市町村がある都道府県は？</p>
+          <p>番号 {{ municipality.id }} の市がある都道府県は？</p>
           <ruby>
             {{ municipality.name }}
             <rt>{{ municipality.readings.join('・') }}</rt>
@@ -71,7 +71,7 @@
 
       @if (current.phase === 'picking' && canPick()) {
         <form (submit)="submitPick($event)" novalidate>
-          <label for="municipality-id">市町村の番号（1〜1692）</label>
+          <label for="municipality-id">市の番号（1〜{{ match.municipalityCount() }}）</label>
           <input
             #pickInput
             id="municipality-id"
