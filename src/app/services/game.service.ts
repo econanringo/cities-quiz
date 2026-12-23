@@ -50,9 +50,7 @@ export class GameService {
 
   // ゲーム開始
   start(questions: Municipality[]): void {
-    this.questions.set(
-      [...questions].sort((a, b) => a.id - b.id)
-    );
+    this.questions.set(shuffleQuestions(questions));
 
     this.currentIndex.set(0);
     this.score.set(0);
@@ -104,4 +102,26 @@ export class GameService {
     this.isAnswered.set(false);
     this.isCorrect.set(false);
   }
+}
+
+export function shuffleQuestions(
+  questions: readonly Municipality[],
+  random: () => number = Math.random
+): Municipality[] {
+  const shuffled = [...questions];
+
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    const current = shuffled[i];
+    const swap = shuffled[j];
+
+    if (current === undefined || swap === undefined) {
+      continue;
+    }
+
+    shuffled[i] = swap;
+    shuffled[j] = current;
+  }
+
+  return shuffled;
 }
