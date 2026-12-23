@@ -4,7 +4,8 @@ import {
   createMatchState,
   disconnectPlayer,
   pickMunicipality,
-  submitMatchAnswer
+  submitMatchAnswer,
+  timeoutMatchAnswer
 } from './match-engine';
 
 const municipalities = new Map<number, Municipality>([
@@ -72,6 +73,28 @@ describe('match-engine', () => {
     expect(state.phase).toBe('reveal');
     expect(state.lastResult?.winnerId).toBe('guest');
     expect(state.players.find(player => player.id === 'guest')?.score).toBe(1);
+  });
+
+  it('moves the answer right after a timeout', () => {
+    let state = createMatchState(players, 2, 10);
+    state = pickMunicipality(state, 'host', 1, lookup).state;
+
+    const result = timeoutMatchAnswer(state, 'host');
+    expect(result.state.phase).toBe('answering');
+    expect(result.state.answererId).toBe('guest');
+    expect(result.state.attempts.at(-1)?.timedOut).toBe(true);
+    expect(result.state.players.find(player => player.id === 'host')?.score).toBe(0);
+  });
+
+  it('passes the question when every player times out', () => {
+    let state = createMatchState(players, 2, 10);
+    state = pickMunicipality(state, 'host', 1, lookup).state;
+    state = timeoutMatchAnswer(state, 'host').state;
+    state = timeoutMatchAnswer(state, 'guest').state;
+
+    expect(state.phase).toBe('reveal');
+    expect(state.lastResult?.winnerId).toBeNull();
+    expect(state.lastResult?.attempts.every(attempt => attempt.timedOut)).toBe(true);
   });
 
   it('skips a disconnected answerer', () => {

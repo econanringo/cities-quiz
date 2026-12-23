@@ -18,7 +18,13 @@ export interface SessionDescriptionPayload {
 export type SignalPayload = SessionDescriptionPayload | IceCandidatePayload;
 
 export type ClientSignalMessage =
-  | { type: 'create'; name: string; questionCount: number; roomCode: string }
+  | {
+      type: 'create';
+      name: string;
+      questionCount: number;
+      answerTimeLimitSeconds: number;
+      roomCode: string;
+    }
   | { type: 'join'; name: string; roomCode: string }
   | { type: 'start' }
   | { type: 'signal'; to: string; data: SignalPayload };
@@ -30,6 +36,7 @@ export type ServerSignalMessage =
       peerId: string;
       players: RoomPlayer[];
       questionCount: number;
+      answerTimeLimitSeconds: number;
     }
   | {
       type: 'joined';
@@ -38,6 +45,7 @@ export type ServerSignalMessage =
       hostId: string;
       players: RoomPlayer[];
       questionCount: number;
+      answerTimeLimitSeconds: number;
     }
   | { type: 'peer-joined'; peer: RoomPlayer; players: RoomPlayer[] }
   | { type: 'peer-left'; peerId: string; players: RoomPlayer[] }
@@ -64,10 +72,19 @@ export function parseClientSignalMessage(value: unknown): ClientSignalMessage | 
       ) {
         return null;
       }
+      if (
+        value['answerTimeLimitSeconds'] !== undefined &&
+        typeof value['answerTimeLimitSeconds'] !== 'number'
+      ) {
+        return null;
+      }
       return {
         type: 'create',
         name: value['name'],
         questionCount: value['questionCount'],
+        answerTimeLimitSeconds: typeof value['answerTimeLimitSeconds'] === 'number'
+          ? value['answerTimeLimitSeconds']
+          : 0,
         roomCode: value['roomCode']
       };
     case 'join':

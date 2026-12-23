@@ -1,0 +1,23 @@
+name: Question
+description: Ask about setup, contribution, or how the project works
+title: "[Question]: "
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [README.md](https://github.com/econanringo/cities-quiz/blob/main/README.md) and [CONTRIBUTING.md](https://github.com/econanringo/cities-quiz/blob/main/CONTRIBUTING.md) first.
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: What you already tried, and which docs you read.
+    validations:
+      required: false

@@ -12,6 +12,7 @@
     "./**/*.d.ts",
     "../worker-configuration.d.ts",
     "../src/app/models/signal-protocol.ts",
+    "../src/app/online/match-options.ts",
     "../src/app/online/room-code.ts"
   ]
 }

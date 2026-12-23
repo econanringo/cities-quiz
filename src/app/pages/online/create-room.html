@@ -1,6 +1,6 @@
 <main class="page">
   <h1>ルームを作る</h1>
-  <p class="lead">ホストとしてルームを作成し、表示されたコードを相手に伝えてください。</p>
+  <p class="lead">ホストとしてルームを作成し、表示されたURLを相手に送ってください。</p>
 
   @if (error()) {
     <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
@@ -36,6 +36,31 @@
         <option value="30">30問</option>
       </select>
     </mat-form-field>
+
+    <mat-form-field class="full-width">
+      <mat-label>回答時間（秒）</mat-label>
+      <input
+        matInput
+        id="answer-time-limit"
+        type="number"
+        inputmode="numeric"
+        step="1"
+        autocomplete="off"
+        [formField]="createForm.answerTimeLimitSeconds"
+      >
+      <mat-hint>
+        {{ minAnswerTimeLimitSeconds }}〜{{ maxAnswerTimeLimitSeconds }}秒で入力できます。
+      </mat-hint>
+      @if (createForm.answerTimeLimitSeconds().invalid()) {
+        <mat-error>{{ answerTimeLimitError() }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-checkbox
+      id="no-answer-time-limit"
+      [formField]="createForm.noAnswerTimeLimit">
+      回答時間を制限しない
+    </mat-checkbox>
 
     <button
       matButton="filled"

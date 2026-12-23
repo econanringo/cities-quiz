@@ -1,0 +1,54 @@
+name: Quiz data correction
+description: Report a wrong or missing city, reading, or prefecture
+title: "[Data]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for [`public/data/municipalities.json`](https://github.com/econanringo/cities-quiz/blob/main/public/data/municipalities.json).
+
+        The quiz list is unofficial entertainment data. Include a source when you can.
+  - type: input
+    id: city
+    attributes:
+      label: City name
+      placeholder: 相生市
+    validations:
+      required: true
+  - type: input
+    id: city_id
+    attributes:
+      label: City number (id)
+      description: Leave blank if the city is missing from the list.
+      placeholder: "1"
+    validations:
+      required: false
+  - type: textarea
+    id: current
+    attributes:
+      label: Current data
+      description: Name, readings, and prefectures as they appear in the quiz today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed correction
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Official page, statute, or other reference.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true

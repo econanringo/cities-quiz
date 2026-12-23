@@ -5,41 +5,69 @@
     <p>ルームに参加していません。</p>
     <a matButton="filled" routerLink="/">トップへ戻る</a>
   } @else {
-    <p class="lead">このコードを相手に伝えてください。</p>
+    <p class="lead">共有ボタンからLINEやXに送れます。コードを伝えても参加できます。</p>
 
-    <mat-card appearance="outlined">
-      <mat-card-content>
-        <p class="room-code" aria-live="polite">{{ match.roomCode() }}</p>
-        <p>問題数: {{ match.questionCount() }}問</p>
-      </mat-card-content>
-    </mat-card>
+    <div class="lobby-cards">
+      <mat-card appearance="outlined">
+        <mat-card-content>
+          <p class="room-code" aria-live="polite">{{ match.roomCode() }}</p>
+          <p>問題数: {{ match.questionCount() }}問</p>
+          <p>回答時間: {{ answerTimeLimitLabel() }}</p>
 
-    @if (match.error()) {
-      <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
-        <mat-card-content>{{ match.error() }}</mat-card-content>
-      </mat-card>
-    }
-
-    <mat-card appearance="outlined" aria-labelledby="player-list-heading">
-      <mat-card-header>
-        <mat-card-title id="player-list-heading">参加者</mat-card-title>
-      </mat-card-header>
-      <mat-card-content>
-        <mat-list>
-          @for (player of match.players(); track player.id) {
-            <mat-list-item>
-              {{ player.name }}
-              @if (player.id === match.hostId()) {
-                （ホスト）
-              }
-              @if (player.id === match.localPlayerId()) {
-                （あなた）
-              }
-            </mat-list-item>
+          @if (shareUrl(); as url) {
+            <label class="share-label" for="share-url">招待URL</label>
+            <textarea
+              #shareUrlInput
+              id="share-url"
+              class="share-url"
+              readonly
+              rows="2"
+              [value]="url"
+              (focus)="selectShareUrl($event)"></textarea>
+            <div class="share-actions">
+              <button matButton="filled" type="button" (click)="shareInvite()">
+                <mat-icon>share</mat-icon>
+                URLを共有
+              </button>
+              <button matButton="tonal" type="button" (click)="copyShareUrl()">
+                <mat-icon>content_copy</mat-icon>
+                URLをコピー
+              </button>
+            </div>
+            @if (copyStatus()) {
+              <p class="share-status" aria-live="polite">{{ copyStatus() }}</p>
+            }
           }
-        </mat-list>
-      </mat-card-content>
-    </mat-card>
+        </mat-card-content>
+      </mat-card>
+
+      @if (match.error()) {
+        <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
+          <mat-card-content>{{ match.error() }}</mat-card-content>
+        </mat-card>
+      }
+
+      <mat-card appearance="outlined" aria-labelledby="player-list-heading">
+        <mat-card-header>
+          <mat-card-title id="player-list-heading">参加者</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <mat-list>
+            @for (player of match.players(); track player.id) {
+              <mat-list-item>
+                {{ player.name }}
+                @if (player.id === match.hostId()) {
+                  （ホスト）
+                }
+                @if (player.id === match.localPlayerId()) {
+                  （あなた）
+                }
+              </mat-list-item>
+            }
+          </mat-list>
+        </mat-card-content>
+      </mat-card>
+    </div>
 
     <div class="page-actions">
       @if (match.isHost()) {

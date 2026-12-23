@@ -7,6 +7,10 @@ import {
   parseClientSignalMessage
 } from '../src/app/models/signal-protocol';
 import {
+  isValidAnswerTimeLimit,
+  isValidQuestionCount
+} from '../src/app/online/match-options';
+import {
   ROOM_CODE_TAKEN,
   isValidRoomCode,
   normalizeRoomCode
@@ -23,6 +27,7 @@ interface RoomRow extends Record<string, SqlStorageValue> {
   code: string;
   host_id: string;
   question_count: number;
+  answer_time_limit: number;
   started: number;
 }
 
@@ -31,8 +36,6 @@ interface PlayerRow extends Record<string, SqlStorageValue> {
   name: string;
 }
 
-const MIN_QUESTIONS = 1;
-const MAX_QUESTIONS = 50;
 const MAX_NAME_LENGTH = 20;
 
 export class QuizRoom extends DurableObject<Env> {
@@ -45,6 +48,7 @@ export class QuizRoom extends DurableObject<Env> {
           code TEXT NOT NULL,
           host_id TEXT NOT NULL,
           question_count INTEGER NOT NULL,
+          answer_time_limit INTEGER NOT NULL DEFAULT 0,
           started INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS players (
@@ -53,6 +57,7 @@ export class QuizRoom extends DurableObject<Env> {
           sort_order INTEGER NOT NULL
         );
       `);
+      this.migrateSchema();
     });
   }
 
@@ -139,7 +144,13 @@ export class QuizRoom extends DurableObject<Env> {
   private handle(ws: WebSocket, message: ClientSignalMessage): void {
     switch (message.type) {
       case 'create':
-        this.createRoom(ws, message.name, message.questionCount, message.roomCode);
+        this.createRoom(
+          ws,
+          message.name,
+          message.questionCount,
+          message.answerTimeLimitSeconds,
+          message.roomCode
+        );
         return;
       case 'join':
         this.joinRoom(ws, message.name, message.roomCode);
@@ -157,6 +168,7 @@ export class QuizRoom extends DurableObject<Env> {
     ws: WebSocket,
     rawName: string,
     questionCount: number,
+    answerTimeLimitSeconds: number,
     rawRoomCode: string
   ): void {
     const attachment = this.attachment(ws);
@@ -176,6 +188,11 @@ export class QuizRoom extends DurableObject<Env> {
       return;
     }
 
+    if (!isValidAnswerTimeLimit(answerTimeLimitSeconds)) {
+      this.send(ws, { type: 'error', message: '回答時間は制限なしか、1 秒から 120 秒の整数にしてください。' });
+      return;
+    }
+
     const roomCode = normalizeRoomCode(rawRoomCode);
     if (!isValidRoomCode(roomCode) || roomCode !== attachment.roomCode) {
       this.send(ws, { type: 'error', message: 'ルームコードが不正です。' });
@@ -188,10 +205,11 @@ export class QuizRoom extends DurableObject<Env> {
     }
 
     this.ctx.storage.sql.exec(
-      'INSERT INTO room (id, code, host_id, question_count, started) VALUES (1, ?, ?, ?, 0)',
+      'INSERT INTO room (id, code, host_id, question_count, answer_time_limit, started) VALUES (1, ?, ?, ?, ?, 0)',
       roomCode,
       attachment.peerId,
-      questionCount
+      questionCount,
+      answerTimeLimitSeconds
     );
     this.ctx.storage.sql.exec(
       'INSERT INTO players (id, name, sort_order) VALUES (?, ?, 1)',
@@ -205,7 +223,8 @@ export class QuizRoom extends DurableObject<Env> {
       roomCode,
       peerId: attachment.peerId,
       players: this.listPlayers(),
-      questionCount
+      questionCount,
+      answerTimeLimitSeconds
     });
   }
 
@@ -250,7 +269,8 @@ export class QuizRoom extends DurableObject<Env> {
       peerId: attachment.peerId,
       hostId: room.host_id,
       players,
-      questionCount: room.question_count
+      questionCount: room.question_count,
+      answerTimeLimitSeconds: room.answer_time_limit
     });
 
     this.broadcast(
@@ -378,9 +398,38 @@ export class QuizRoom extends DurableObject<Env> {
     }
   }
 
+  private migrateSchema(): void {
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS _sql_schema_migrations (
+        id INTEGER PRIMARY KEY,
+        applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+    `);
+
+    const version = this.ctx.storage.sql.exec<{ version: number }>(
+      'SELECT COALESCE(MAX(id), 0) as version FROM _sql_schema_migrations'
+    ).one().version;
+
+    if (version < 1) {
+      this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations (id) VALUES (1)');
+    }
+
+    if (version < 2) {
+      const columns = this.ctx.storage.sql.exec<{ name: string }>(
+        'PRAGMA table_info(room)'
+      ).toArray();
+      if (!columns.some(column => column.name === 'answer_time_limit')) {
+        this.ctx.storage.sql.exec(
+          'ALTER TABLE room ADD COLUMN answer_time_limit INTEGER NOT NULL DEFAULT 0'
+        );
+      }
+      this.ctx.storage.sql.exec('INSERT INTO _sql_schema_migrations (id) VALUES (2)');
+    }
+  }
+
   private readRoom(): RoomRow | null {
     return this.ctx.storage.sql.exec<RoomRow>(
-      'SELECT code, host_id, question_count, started FROM room WHERE id = 1'
+      'SELECT code, host_id, question_count, answer_time_limit, started FROM room WHERE id = 1'
     ).toArray()[0] ?? null;
   }
 
@@ -433,12 +482,6 @@ export class QuizRoom extends DurableObject<Env> {
 
 function normalizeName(name: string): string {
   return name.trim().slice(0, MAX_NAME_LENGTH);
-}
-
-function isValidQuestionCount(questionCount: number): boolean {
-  return Number.isInteger(questionCount) &&
-    questionCount >= MIN_QUESTIONS &&
-    questionCount <= MAX_QUESTIONS;
 }
 
 function parseJson(raw: string): unknown {

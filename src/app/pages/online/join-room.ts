@@ -1,11 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { afterNextRender, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormField, form, maxLength, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
+import { JOIN_ROOM_QUERY_PARAM, roomCodeFromQuery } from '../../online/share-url';
 import { MatchService } from '../../services/match.service';
 
 @Component({
@@ -27,13 +28,18 @@ import { MatchService } from '../../services/match.service';
 export class JoinRoom {
   private readonly match = inject(MatchService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
 
   readonly submitting = signal(false);
   readonly error = signal('');
+  readonly invitedRoomCode = roomCodeFromQuery(
+    this.route.snapshot.queryParamMap.get(JOIN_ROOM_QUERY_PARAM)
+  );
 
   readonly model = signal({
     playerName: '',
-    roomCode: ''
+    roomCode: this.invitedRoomCode
   });
 
   readonly joinForm = form(this.model, path => {
@@ -42,6 +48,14 @@ export class JoinRoom {
     required(path.roomCode, { message: 'ルームコードを入力してください。' });
     maxLength(path.roomCode, 6, { message: 'ルームコードは 6 文字です。' });
   });
+
+  constructor() {
+    afterNextRender(() => {
+      if (this.invitedRoomCode) {
+        this.nameInput()?.nativeElement.focus();
+      }
+    });
+  }
 
   async submit(event: Event): Promise<void> {
     event.preventDefault();

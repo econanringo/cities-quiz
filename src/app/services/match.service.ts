@@ -8,7 +8,8 @@ import {
   createMatchState,
   disconnectPlayer,
   pickMunicipality,
-  submitMatchAnswer
+  submitMatchAnswer,
+  timeoutMatchAnswer
 } from '../online/match-engine';
 import {
   ROOM_CODE_TAKEN,
@@ -27,6 +28,7 @@ export class MatchService {
   readonly phase = signal<SessionPhase>('idle');
   readonly roomCode = signal('');
   readonly questionCount = signal(10);
+  readonly answerTimeLimitSeconds = signal(0);
   readonly localPlayerId = signal('');
   readonly hostId = signal('');
   readonly players = signal<RoomPlayer[]>([]);
@@ -50,6 +52,7 @@ export class MatchService {
   private municipalityMap = new Map<number, Municipality>();
   private unsubscribe: (() => void) | null = null;
   private readonly connectedGuests = new Set<string>();
+  private answerTimerId: number | null = null;
 
   constructor() {
     this.webrtc.onSignal = (to, data) => {
@@ -62,19 +65,29 @@ export class MatchService {
       this.connectedGuests.add(peerId);
       const state = this.match();
       if (this.isHost() && state) {
-        this.webrtc.send(peerId, { type: 'state', state });
+        this.webrtc.send(peerId, { type: 'state', state: this.withRemainingTime(state) });
       }
     };
   }
 
-  async createRoom(name: string, questionCount: number): Promise<void> {
+  async createRoom(
+    name: string,
+    questionCount: number,
+    answerTimeLimitSeconds: number
+  ): Promise<void> {
     let lastError = 'ルームを作成できませんでした。';
 
     for (let attempt = 0; attempt < 8; attempt++) {
       const roomCode = createRoomCode();
       try {
         await this.prepareSession(roomCode);
-        this.signal.send({ type: 'create', name, questionCount, roomCode });
+        this.signal.send({
+          type: 'create',
+          name,
+          questionCount,
+          answerTimeLimitSeconds,
+          roomCode
+        });
         await this.waitForLobby();
         return;
       } catch (error) {
@@ -146,6 +159,11 @@ export class MatchService {
 
   answer(text: string): void {
     if (this.isHost()) {
+      if (this.hasAnswerDeadlinePassed()) {
+        this.handleAnswerTimeout();
+        return;
+      }
+
       this.applyHostAction(() =>
         submitMatchAnswer(this.requireMatch(), this.localPlayerId(), text)
       );
@@ -164,6 +182,7 @@ export class MatchService {
   }
 
   leave(): void {
+    this.clearAnswerTimer();
     this.webrtc.closeAll();
     this.signal.disconnect();
     this.unsubscribe?.();
@@ -228,6 +247,7 @@ export class MatchService {
         this.roomCode.set(message.roomCode);
         this.players.set(message.players);
         this.questionCount.set(message.questionCount);
+        this.answerTimeLimitSeconds.set(message.answerTimeLimitSeconds);
         this.phase.set('lobby');
         return;
       case 'joined':
@@ -236,6 +256,7 @@ export class MatchService {
         this.roomCode.set(message.roomCode);
         this.players.set(message.players);
         this.questionCount.set(message.questionCount);
+        this.answerTimeLimitSeconds.set(message.answerTimeLimitSeconds);
         this.phase.set('lobby');
         return;
       case 'peer-joined':
@@ -267,6 +288,7 @@ export class MatchService {
         this.phase.set('ended');
         this.error.set('ホストが切断したため、試合を終了しました。');
         this.webrtc.closeAll();
+        this.clearAnswerTimer();
         return;
       case 'error':
         this.error.set(message.message);
@@ -295,7 +317,11 @@ export class MatchService {
       return;
     }
 
-    const state = createMatchState(this.players(), this.questionCount());
+    const state = createMatchState(
+      this.players(),
+      this.questionCount(),
+      this.answerTimeLimitSeconds()
+    );
     this.publish(state);
     this.phase.set('playing');
   }
@@ -305,6 +331,7 @@ export class MatchService {
       if (message.type === 'state') {
         this.match.set(message.state);
         this.phase.set(message.state.phase === 'finished' ? 'ended' : 'playing');
+        this.answerTimeLimitSeconds.set(message.state.answerTimeLimitSeconds);
       }
       if (message.type === 'error') {
         this.error.set(message.message);
@@ -326,6 +353,11 @@ export class MatchService {
     }
 
     if (message.type === 'answer') {
+      if (this.hasAnswerDeadlinePassed()) {
+        this.handleAnswerTimeout();
+        return;
+      }
+
       this.applyHostAction(
         () => submitMatchAnswer(this.requireMatch(), from, message.text),
         from
@@ -355,9 +387,88 @@ export class MatchService {
   }
 
   private publish(state: MatchState): void {
-    this.match.set(state);
-    this.phase.set(state.phase === 'finished' ? 'ended' : 'playing');
-    this.webrtc.broadcast({ type: 'state', state });
+    const published = this.withAnswerClock(this.match(), state);
+    this.match.set(published);
+    this.phase.set(published.phase === 'finished' ? 'ended' : 'playing');
+    this.webrtc.broadcast({ type: 'state', state: published });
+    this.syncAnswerTimer(published);
+  }
+
+  private withAnswerClock(previous: MatchState | null, next: MatchState): MatchState {
+    if (
+      next.phase !== 'answering' ||
+      next.answerTimeLimitSeconds <= 0 ||
+      !next.answererId
+    ) {
+      return {
+        ...next,
+        answerDeadlineAt: null,
+        answerRemainingMs: null
+      };
+    }
+
+    const answererChanged =
+      previous?.phase !== 'answering' ||
+      previous.answererId !== next.answererId ||
+      previous.answerDeadlineAt == null;
+    const deadline = answererChanged
+      ? Date.now() + next.answerTimeLimitSeconds * 1000
+      : previous.answerDeadlineAt ?? Date.now();
+
+    return this.withRemainingTime({
+      ...next,
+      answerDeadlineAt: deadline
+    });
+  }
+
+  private withRemainingTime(state: MatchState): MatchState {
+    if (state.answerDeadlineAt == null) {
+      return {
+        ...state,
+        answerRemainingMs: null
+      };
+    }
+
+    return {
+      ...state,
+      answerRemainingMs: Math.max(0, state.answerDeadlineAt - Date.now())
+    };
+  }
+
+  private syncAnswerTimer(state: MatchState): void {
+    this.clearAnswerTimer();
+    if (!this.isHost() || state.phase !== 'answering' || state.answerDeadlineAt == null) {
+      return;
+    }
+
+    const delay = Math.max(0, state.answerDeadlineAt - Date.now());
+    this.answerTimerId = window.setTimeout(() => {
+      this.answerTimerId = null;
+      this.handleAnswerTimeout();
+    }, delay);
+  }
+
+  private handleAnswerTimeout(): void {
+    const state = this.match();
+    if (!this.isHost() || !state || state.phase !== 'answering' || !state.answererId) {
+      return;
+    }
+
+    this.applyHostAction(() => timeoutMatchAnswer(this.requireMatch(), state.answererId ?? ''));
+  }
+
+  private hasAnswerDeadlinePassed(): boolean {
+    const deadline = this.match()?.answerDeadlineAt;
+    return deadline != null && Date.now() >= deadline;
+  }
+
+  private clearAnswerTimer(): void {
+    if (this.answerTimerId == null) {
+      return;
+    }
+
+    window.clearTimeout(this.answerTimerId);
+    this.answerTimerId = null;
   }
 
   private requireMatch(): MatchState {

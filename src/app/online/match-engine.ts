@@ -14,6 +14,7 @@ export interface MatchAttempt {
   playerId: string;
   answer: string;
   correct: boolean;
+  timedOut?: boolean;
 }
 
 export interface MatchRoundResult {
@@ -27,6 +28,9 @@ export interface MatchRoundResult {
 
 export interface MatchState {
   questionCount: number;
+  answerTimeLimitSeconds: number;
+  answerDeadlineAt: number | null;
+  answerRemainingMs: number | null;
   round: number;
   players: MatchPlayer[];
   pickerId: string;
@@ -46,7 +50,8 @@ export interface MatchActionResult {
 
 export function createMatchState(
   players: { id: string; name: string }[],
-  questionCount: number
+  questionCount: number,
+  answerTimeLimitSeconds = 0
 ): MatchState {
   const matchPlayers = players.map(player => ({
     id: player.id,
@@ -57,6 +62,9 @@ export function createMatchState(
 
   return {
     questionCount,
+    answerTimeLimitSeconds,
+    answerDeadlineAt: null,
+    answerRemainingMs: null,
     round: 1,
     players: matchPlayers,
     pickerId: matchPlayers[0]?.id ?? '',
@@ -174,6 +182,45 @@ export function submitMatchAnswer(
   };
 }
 
+export function timeoutMatchAnswer(
+  state: MatchState,
+  playerId: string
+): MatchActionResult {
+  if (state.phase !== 'answering' || !state.municipality) {
+    return { state, error: 'いまは回答できません。' };
+  }
+
+  if (playerId !== state.answererId) {
+    return { state, error: '回答できるのは回答権のある人だけです。' };
+  }
+
+  const attempts = [
+    ...state.attempts,
+    { playerId, answer: '', correct: false, timedOut: true }
+  ];
+  const attemptedIds = [...state.attemptedIds, playerId];
+  const nextAnswererId = nextEligibleAnswerer(state, attemptedIds, playerId);
+
+  if (!nextAnswererId) {
+    return {
+      state: revealRound(
+        { ...state, attemptedIds },
+        null,
+        attempts
+      )
+    };
+  }
+
+  return {
+    state: {
+      ...state,
+      attemptedIds,
+      answererId: nextAnswererId,
+      attempts
+    }
+  };
+}
+
 export function continueMatch(state: MatchState): MatchActionResult {
   if (state.phase !== 'reveal') {
     return { state, error: 'まだ次の問題へ進めません。' };
@@ -185,7 +232,9 @@ export function continueMatch(state: MatchState): MatchActionResult {
         ...state,
         phase: 'finished',
         answererId: null,
-        municipality: null
+        municipality: null,
+        answerDeadlineAt: null,
+        answerRemainingMs: null
       }
     };
   }
@@ -197,7 +246,9 @@ export function continueMatch(state: MatchState): MatchActionResult {
         ...state,
         phase: 'finished',
         answererId: null,
-        municipality: null
+        municipality: null,
+        answerDeadlineAt: null,
+        answerRemainingMs: null
       }
     };
   }
@@ -211,7 +262,9 @@ export function continueMatch(state: MatchState): MatchActionResult {
       municipality: null,
       phase: 'picking',
       attempts: [],
-      attemptedIds: []
+      attemptedIds: [],
+      answerDeadlineAt: null,
+      answerRemainingMs: null
     }
   };
 }
@@ -284,6 +337,8 @@ function revealRound(
     answererId: null,
     attemptedIds: attempts.map(attempt => attempt.playerId),
     attempts,
+    answerDeadlineAt: null,
+    answerRemainingMs: null,
     lastResult: {
       municipalityId: municipality.id,
       municipalityName: municipality.name,

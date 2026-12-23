@@ -1,6 +1,10 @@
 <main class="page">
   <h1>コードで参加する</h1>
-  <p class="lead">ホストから聞いたルームコードを入力してください。</p>
+  @if (invitedRoomCode) {
+    <p class="lead">招待リンクから開いています。名前を入力して参加してください。</p>
+  } @else {
+    <p class="lead">ホストから聞いたルームコードを入力してください。</p>
+  }
 
   @if (error()) {
     <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
@@ -12,6 +16,7 @@
     <mat-form-field class="full-width">
       <mat-label>名前</mat-label>
       <input
+        #nameInput
         matInput
         id="guest-handle"
         type="text"

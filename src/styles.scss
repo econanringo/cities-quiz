@@ -64,12 +64,13 @@ button.full-width {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 16px 0;
 }
 
 .stat-card {
+  min-width: 0;
   text-align: center;
 }
 
@@ -83,6 +84,18 @@ button.full-width {
   display: block;
   margin-top: 8px;
   font: var(--mat-sys-title-large);
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+
+@media (max-width: 480px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats .stat-card:last-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .question-card {

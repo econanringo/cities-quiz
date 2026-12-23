@@ -6,6 +6,10 @@ import {
   SignalPayload
 } from '../app/models/signal-protocol';
 import {
+  isValidAnswerTimeLimit,
+  isValidQuestionCount
+} from '../app/online/match-options';
+import {
   ROOM_CODE_TAKEN,
   isValidRoomCode,
   normalizeRoomCode
@@ -20,12 +24,11 @@ interface Room {
   code: string;
   hostId: string;
   questionCount: number;
+  answerTimeLimitSeconds: number;
   started: boolean;
   players: Map<string, { peer: SignalPeer; name: string }>;
 }
 
-const MIN_QUESTIONS = 1;
-const MAX_QUESTIONS = 50;
 const MAX_NAME_LENGTH = 20;
 
 export class SignalingHub {
@@ -42,7 +45,13 @@ export class SignalingHub {
   handle(peer: SignalPeer, message: ClientSignalMessage): void {
     switch (message.type) {
       case 'create':
-        this.createRoom(peer, message.name, message.questionCount, message.roomCode);
+        this.createRoom(
+          peer,
+          message.name,
+          message.questionCount,
+          message.answerTimeLimitSeconds,
+          message.roomCode
+        );
         return;
       case 'join':
         this.joinRoom(peer, message.name, message.roomCode);
@@ -93,6 +102,7 @@ export class SignalingHub {
     peer: SignalPeer,
     rawName: string,
     questionCount: number,
+    answerTimeLimitSeconds: number,
     rawRoomCode: string
   ): void {
     if (this.peerRooms.has(peer.id)) {
@@ -106,8 +116,13 @@ export class SignalingHub {
       return;
     }
 
-    if (!this.isValidQuestionCount(questionCount)) {
+    if (!isValidQuestionCount(questionCount)) {
       peer.send({ type: 'error', message: '問題数は 1 から 50 の整数にしてください。' });
+      return;
+    }
+
+    if (!isValidAnswerTimeLimit(answerTimeLimitSeconds)) {
+      peer.send({ type: 'error', message: '回答時間は制限なしか、1 秒から 120 秒の整数にしてください。' });
       return;
     }
 
@@ -126,6 +141,7 @@ export class SignalingHub {
       code: roomCode,
       hostId: peer.id,
       questionCount,
+      answerTimeLimitSeconds,
       started: false,
       players: new Map([[peer.id, { peer, name }]])
     };
@@ -137,7 +153,8 @@ export class SignalingHub {
       roomCode: room.code,
       peerId: peer.id,
       players: this.listPlayers(room),
-      questionCount
+      questionCount,
+      answerTimeLimitSeconds
     });
   }
 
@@ -175,7 +192,8 @@ export class SignalingHub {
       peerId: peer.id,
       hostId: room.hostId,
       players,
-      questionCount: room.questionCount
+      questionCount: room.questionCount,
+      answerTimeLimitSeconds: room.answerTimeLimitSeconds
     });
 
     for (const player of room.players.values()) {
@@ -252,12 +270,6 @@ export class SignalingHub {
 
   private normalizeName(name: string): string {
     return name.trim().slice(0, MAX_NAME_LENGTH);
-  }
-
-  private isValidQuestionCount(questionCount: number): boolean {
-    return Number.isInteger(questionCount) &&
-      questionCount >= MIN_QUESTIONS &&
-      questionCount <= MAX_QUESTIONS;
   }
 
 }

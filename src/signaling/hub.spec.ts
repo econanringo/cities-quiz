@@ -17,6 +17,7 @@ describe('SignalingHub', () => {
       type: 'create',
       name: 'ホスト',
       questionCount: 10,
+      answerTimeLimitSeconds: 15,
       roomCode: 'ABC234'
     });
     const created = host.messages.find(message => message.type === 'created');
@@ -24,6 +25,7 @@ describe('SignalingHub', () => {
     if (created?.type !== 'created') {
       return;
     }
+    expect(created.answerTimeLimitSeconds).toBe(15);
 
     hub.handle(guest.peer, {
       type: 'join',
@@ -31,7 +33,11 @@ describe('SignalingHub', () => {
       roomCode: created.roomCode
     });
 
-    expect(guest.messages.some(message => message.type === 'joined')).toBe(true);
+    const joined = guest.messages.find(message => message.type === 'joined');
+    expect(joined?.type).toBe('joined');
+    if (joined?.type === 'joined') {
+      expect(joined.answerTimeLimitSeconds).toBe(15);
+    }
     expect(host.messages.some(message => message.type === 'peer-joined')).toBe(true);
   });
 
@@ -45,6 +51,7 @@ describe('SignalingHub', () => {
       type: 'create',
       name: 'ホスト',
       questionCount: 5,
+      answerTimeLimitSeconds: 0,
       roomCode: 'XYZ789'
     });
     const created = host.messages.find(message => message.type === 'created');

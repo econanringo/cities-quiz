@@ -20,7 +20,19 @@
     }
     <button matButton="outlined" class="full-width" type="button" (click)="leave()">退出する</button>
   } @else if (state(); as current) {
-    <p class="lead" aria-live="polite">{{ statusText() }}</p>
+    @if (turnBanner(); as turn) {
+      <div
+        class="turn-banner"
+        [class.mine]="turn.mine"
+        [class.theirs]="!turn.mine"
+        role="status"
+        aria-live="polite">
+        <p class="turn-title">{{ turn.title }}</p>
+        <p class="turn-detail">{{ turn.detail }}</p>
+      </div>
+    } @else {
+      <p class="lead" aria-live="polite">{{ statusText() }}</p>
+    }
 
     @if (match.error()) {
       <mat-card appearance="outlined" class="feedback-card incorrect" role="alert">
@@ -49,18 +61,28 @@
       </mat-card>
     </div>
 
+    @if (current.answerTimeLimitSeconds > 0) {
+      <p class="match-option">回答時間: {{ answerTimeLimitLabel() }}</p>
+    }
+
     <mat-card appearance="outlined">
       <mat-card-content>
-        <mat-list aria-label="得点">
+        <ul class="score-list" aria-label="得点">
           @for (player of current.players; track player.id) {
-            <mat-list-item>
+            <li [class.current-turn]="isCurrentActor(player.id)">
               {{ player.name }}: {{ player.score }}点
+              @if (isLocalPlayer(player.id)) {
+                （あなた）
+              }
+              @if (isCurrentActor(player.id)) {
+                （手番）
+              }
               @if (!player.connected) {
                 （切断）
               }
-            </mat-list-item>
+            </li>
           }
-        </mat-list>
+        </ul>
       </mat-card-content>
     </mat-card>
 
@@ -94,7 +116,7 @@
         </mat-card>
       }
 
-      @if (current.phase === 'picking' && canPick()) {
+      @if (current.phase === 'picking') {
         <form class="stack" autocomplete="off" (submit)="submitPick($event)" novalidate>
           <mat-form-field class="full-width">
             <mat-label>市の番号（1〜{{ match.municipalityCount() }}）</mat-label>
@@ -108,13 +130,30 @@
               [formField]="pickForm.municipalityId"
             >
           </mat-form-field>
-          <button matButton="filled" class="full-width" type="submit" [disabled]="pickForm().invalid()">
+          <button
+            matButton="filled"
+            class="full-width"
+            type="submit"
+            [disabled]="!canPick() || pickForm().invalid()">
             この番号で出題
           </button>
         </form>
       }
 
-      @if (current.phase === 'answering' && canAnswer()) {
+      @if (showAnswerTimer()) {
+        <div class="answer-timer" [class.urgent]="(remainingSeconds() ?? 0) <= 5">
+          <p class="answer-timer-label">
+            残り {{ remainingSeconds() }} 秒
+          </p>
+          <mat-progress-bar
+            mode="determinate"
+            [value]="timeProgress()"
+            aria-label="回答の残り時間">
+          </mat-progress-bar>
+        </div>
+      }
+
+      @if (current.phase === 'answering') {
         <form class="stack" autocomplete="off" (submit)="submitAnswer($event)" novalidate>
           <mat-form-field class="full-width">
             <mat-label>都道府県名</mat-label>
@@ -130,7 +169,11 @@
               [formField]="answerForm.quizAnswer"
             >
           </mat-form-field>
-          <button matButton="filled" class="full-width" type="submit" [disabled]="answerForm().invalid()">
+          <button
+            matButton="filled"
+            class="full-width"
+            type="submit"
+            [disabled]="!canSubmitAnswer() || answerForm().invalid()">
             回答する
           </button>
         </form>
@@ -139,7 +182,7 @@
       @if (current.attempts.length > 0 && current.phase === 'answering') {
         <mat-card appearance="filled" class="feedback-card incorrect" aria-live="polite">
           <mat-card-header>
-            <mat-card-title>不正解</mat-card-title>
+            <mat-card-title>{{ lastAttemptTimedOut() ? '時間切れ' : '不正解' }}</mat-card-title>
           </mat-card-header>
           <mat-card-content>
             <p>回答権が次の人に移りました。</p>
@@ -162,14 +205,16 @@
             @if (result.winnerId) {
               <p>{{ playerName(result.winnerId) }}が得点しました。</p>
             } @else {
-              <p>全員が誤答したため、この問題はパスです。</p>
+              <p>正解者がいなかったため、この問題はパスです。</p>
             }
             <ul class="attempts">
               @for (attempt of result.attempts; track attempt.playerId) {
                 <li>
                   {{ playerName(attempt.playerId) }}:
-                  {{ attempt.answer }}
-                  （{{ attempt.correct ? '正解' : '不正解' }}）
+                  {{ attemptLabel(attempt.answer, attempt.timedOut) }}
+                  @if (!attempt.timedOut) {
+                    （{{ attempt.correct ? '正解' : '不正解' }}）
+                  }
                 </li>
               }
             </ul>
