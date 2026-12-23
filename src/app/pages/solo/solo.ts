@@ -1,8 +1,10 @@
 import {
   Component,
   inject,
+  PLATFORM_ID,
   signal
 } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -46,6 +48,8 @@ export class Solo {
   private readonly municipalityService =
     inject(MunicipalityService);
 
+  private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
+
   readonly loading = signal(true);
   readonly error = signal('');
 
@@ -54,6 +58,11 @@ export class Solo {
       .pipe(takeUntilDestroyed())
       .subscribe({
         next: questions => {
+          // プリレンダー時に出題順を固定しないよう、開始はブラウザだけで行う
+          if (!this.isBrowser) {
+            return;
+          }
+
           this.game.start(questions);
           this.loading.set(false);
         },
