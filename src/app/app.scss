@@ -1,16 +1,18 @@
 :host {
-  display: block;
-  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 
 .app-shell {
-  min-height: 100%;
   display: flex;
+  flex: 1;
   flex-direction: column;
+  min-height: 100dvh;
 }
 
 .app-main {
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 .app-footer {
