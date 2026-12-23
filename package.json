@@ -41,7 +41,7 @@
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "tsx": "^4.23.16",
-    "typescript": "~6.0.2",
+    "typescript": "~7.1.2",
     "vitest": "^5.0.0",
     "wrangler": "^4.177.0",
     "xhr2": "^0.2.1"
