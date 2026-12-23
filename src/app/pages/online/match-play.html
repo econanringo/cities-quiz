@@ -95,7 +95,7 @@
       }
 
       @if (current.phase === 'picking' && canPick()) {
-        <form class="stack" (submit)="submitPick($event)" novalidate>
+        <form class="stack" autocomplete="off" (submit)="submitPick($event)" novalidate>
           <mat-form-field class="full-width">
             <mat-label>市の番号（1〜{{ match.municipalityCount() }}）</mat-label>
             <input
@@ -104,6 +104,7 @@
               id="municipality-id"
               type="number"
               inputmode="numeric"
+              autocomplete="off"
               [formField]="pickForm.municipalityId"
             >
           </mat-form-field>
@@ -114,7 +115,7 @@
       }
 
       @if (current.phase === 'answering' && canAnswer()) {
-        <form class="stack" (submit)="submitAnswer($event)" novalidate>
+        <form class="stack" autocomplete="off" (submit)="submitAnswer($event)" novalidate>
           <mat-form-field class="full-width">
             <mat-label>都道府県名</mat-label>
             <input
@@ -123,7 +124,10 @@
               id="match-answer"
               type="text"
               autocomplete="off"
-              [formField]="answerForm.text"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              [formField]="answerForm.quizAnswer"
             >
           </mat-form-field>
           <button matButton="filled" class="full-width" type="submit" [disabled]="answerForm().invalid()">

@@ -32,13 +32,13 @@ export class JoinRoom {
   readonly error = signal('');
 
   readonly model = signal({
-    name: '',
+    playerName: '',
     roomCode: ''
   });
 
   readonly joinForm = form(this.model, path => {
-    required(path.name, { message: '名前を入力してください。' });
-    maxLength(path.name, 20, { message: '名前は 20 文字以内にしてください。' });
+    required(path.playerName, { message: '名前を入力してください。' });
+    maxLength(path.playerName, 20, { message: '名前は 20 文字以内にしてください。' });
     required(path.roomCode, { message: 'ルームコードを入力してください。' });
     maxLength(path.roomCode, 6, { message: 'ルームコードは 6 文字です。' });
   });
@@ -54,7 +54,7 @@ export class JoinRoom {
 
     try {
       await this.match.joinRoom(
-        this.model().name,
+        this.model().playerName,
         this.model().roomCode
       );
       await this.router.navigate(['/online/lobby']);

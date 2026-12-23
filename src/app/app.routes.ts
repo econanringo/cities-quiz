@@ -26,6 +26,24 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/online/match-play').then(m => m.MatchPlay)
   },
   {
+    path: 'terms',
+    title: '利用規約 | 市クイズ',
+    data: { kind: 'terms' },
+    loadComponent: () => import('./pages/legal/legal').then(m => m.Legal)
+  },
+  {
+    path: 'privacy',
+    title: 'プライバシーポリシー | 市クイズ',
+    data: { kind: 'privacy' },
+    loadComponent: () => import('./pages/legal/legal').then(m => m.Legal)
+  },
+  {
+    path: 'cookie',
+    title: 'クッキーポリシー | 市クイズ',
+    data: { kind: 'cookie' },
+    loadComponent: () => import('./pages/legal/legal').then(m => m.Legal)
+  },
+  {
     path: '**',
     redirectTo: ''
   }

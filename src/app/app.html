@@ -5,5 +5,15 @@
       市クイズ
     </a>
   </mat-toolbar>
-  <router-outlet></router-outlet>
+  <div class="app-main">
+    <router-outlet></router-outlet>
+  </div>
+  <footer class="app-footer">
+    <nav aria-label="法的情報">
+      <a routerLink="/terms">利用規約</a>
+      <a routerLink="/privacy">プライバシーポリシー</a>
+      <a routerLink="/cookie">クッキーポリシー</a>
+    </nav>
+    <p class="copyright">© 2026 econanringo</p>
+  </footer>
 </div>

@@ -32,13 +32,13 @@ export class CreateRoom {
   readonly error = signal('');
 
   readonly model = signal({
-    name: '',
+    playerName: '',
     questionCount: '10'
   });
 
   readonly createForm = form(this.model, path => {
-    required(path.name, { message: '名前を入力してください。' });
-    maxLength(path.name, 20, { message: '名前は 20 文字以内にしてください。' });
+    required(path.playerName, { message: '名前を入力してください。' });
+    maxLength(path.playerName, 20, { message: '名前は 20 文字以内にしてください。' });
     required(path.questionCount, { message: '問題数を選んでください。' });
   });
 
@@ -53,7 +53,7 @@ export class CreateRoom {
 
     try {
       await this.match.createRoom(
-        this.model().name,
+        this.model().playerName,
         Number(this.model().questionCount)
       );
       await this.router.navigate(['/online/lobby']);

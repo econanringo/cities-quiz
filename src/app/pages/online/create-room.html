@@ -8,15 +8,18 @@
     </mat-card>
   }
 
-  <form class="stack" (submit)="submit($event)" novalidate>
+  <form class="stack" autocomplete="off" (submit)="submit($event)" novalidate>
     <mat-form-field class="full-width">
       <mat-label>名前</mat-label>
       <input
         matInput
-        id="host-name"
+        id="host-handle"
         type="text"
-        autocomplete="nickname"
-        [formField]="createForm.name"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck="false"
+        [formField]="createForm.playerName"
       >
     </mat-form-field>
 

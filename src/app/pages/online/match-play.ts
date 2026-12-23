@@ -43,14 +43,14 @@ export class MatchPlay {
   private readonly router = inject(Router);
 
   readonly pickModel = signal({ municipalityId: '' });
-  readonly answerModel = signal({ text: '' });
+  readonly answerModel = signal({ quizAnswer: '' });
 
   readonly pickForm = form(this.pickModel, path => {
     required(path.municipalityId, { message: '番号を入力してください。' });
   });
 
   readonly answerForm = form(this.answerModel, path => {
-    required(path.text, { message: '都道府県名を入力してください。' });
+    required(path.quizAnswer, { message: '都道府県名を入力してください。' });
   });
 
   readonly state = computed(() => this.match.match());
@@ -140,8 +140,8 @@ export class MatchPlay {
       return;
     }
 
-    this.match.answer(this.answerModel().text);
-    this.answerModel.set({ text: '' });
+    this.match.answer(this.answerModel().quizAnswer);
+    this.answerModel.set({ quizAnswer: '' });
   }
 
   continueRound(): void {

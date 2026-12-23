@@ -28,4 +28,22 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('h1')?.textContent).toContain('市クイズ');
   });
+
+  it('should link to the legal pages from the footer', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const links = [...compiled.querySelectorAll('.app-footer a')].map(link => ({
+      href: link.getAttribute('href'),
+      text: link.textContent?.trim()
+    }));
+
+    expect(links).toEqual([
+      { href: '/terms', text: '利用規約' },
+      { href: '/privacy', text: 'プライバシーポリシー' },
+      { href: '/cookie', text: 'クッキーポリシー' }
+    ]);
+    expect(compiled.querySelector('.copyright')?.textContent?.trim()).toBe('© 2026 econanringo');
+  });
 });

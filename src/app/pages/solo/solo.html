@@ -76,15 +76,18 @@
         </mat-card-content>
       </mat-card>
 
-      <form class="stack" (ngSubmit)="game.submit()">
+      <form class="stack" autocomplete="off" (ngSubmit)="game.submit()">
         <mat-form-field class="full-width">
           <mat-label>都道府県名</mat-label>
           <input
             matInput
             type="text"
-            name="answer"
+            name="quiz-answer"
             placeholder="都道府県名を入力"
             autocomplete="off"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
             [ngModel]="game.answer()"
             (ngModelChange)="game.answer.set($event)"
             [disabled]="game.isAnswered()"
