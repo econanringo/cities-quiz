@@ -1,9 +1,9 @@
 import { AngularAppEngine, createRequestHandler } from '@angular/ssr';
 
 const angularApp = new AngularAppEngine({
-	// It is safe to set allow `localhost`, so that SSR can run in local development,
-	// as, in production, Cloudflare will ensure that `localhost` is not the host.
-	allowedHosts: ['localhost', '127.0.0.1'],
+	// localhost is safe here so SSR can run in local development;
+	// Cloudflare will not present localhost as the production host.
+	allowedHosts: ['localhost', '127.0.0.1', 'cities-quiz.econanringo.com'],
 });
 
 /**
