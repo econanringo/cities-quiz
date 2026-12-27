@@ -62,6 +62,9 @@ export class SignalingHub {
       case 'signal':
         this.relay(peer, message.to, message.data);
         return;
+      case 'relay':
+        this.relayMatch(peer, message.to, message.data);
+        return;
     }
   }
 
@@ -251,6 +254,31 @@ export class SignalingHub {
 
     target.peer.send({
       type: 'signal',
+      from: peer.id,
+      data
+    });
+  }
+
+  private relayMatch(peer: SignalPeer, to: string, data: unknown): void {
+    const room = this.roomFor(peer);
+    if (!room) {
+      peer.send({ type: 'error', message: 'ルームに参加していません。' });
+      return;
+    }
+
+    if (to === peer.id) {
+      peer.send({ type: 'error', message: '自分自身には送信できません。' });
+      return;
+    }
+
+    const target = room.players.get(to);
+    if (!target) {
+      peer.send({ type: 'error', message: '相手が見つかりません。' });
+      return;
+    }
+
+    target.peer.send({
+      type: 'relay',
       from: peer.id,
       data
     });

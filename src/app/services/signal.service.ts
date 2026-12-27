@@ -96,6 +96,7 @@ function isServerSignalMessage(value: unknown): value is ServerSignalMessage {
     type === 'peer-left' ||
     type === 'started' ||
     type === 'signal' ||
+    type === 'relay' ||
     type === 'host-left' ||
     type === 'error';
 }
