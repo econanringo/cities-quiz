@@ -161,6 +161,9 @@ export class QuizRoom extends DurableObject<Env> {
       case 'signal':
         this.relay(ws, message.to, message.data);
         return;
+      case 'relay':
+        this.relayMatch(ws, message.to, message.data);
+        return;
     }
   }
 
@@ -325,6 +328,31 @@ export class QuizRoom extends DurableObject<Env> {
 
     this.send(target, {
       type: 'signal',
+      from: attachment.peerId,
+      data
+    });
+  }
+
+  private relayMatch(ws: WebSocket, to: string, data: unknown): void {
+    const attachment = this.attachment(ws);
+    if (!attachment.joined || !this.readRoom()) {
+      this.send(ws, { type: 'error', message: 'ルームに参加していません。' });
+      return;
+    }
+
+    if (to === attachment.peerId) {
+      this.send(ws, { type: 'error', message: '自分自身には送信できません。' });
+      return;
+    }
+
+    const target = this.socketFor(to);
+    if (!target) {
+      this.send(ws, { type: 'error', message: '相手が見つかりません。' });
+      return;
+    }
+
+    this.send(target, {
+      type: 'relay',
       from: attachment.peerId,
       data
     });

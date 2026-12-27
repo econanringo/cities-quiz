@@ -13,7 +13,10 @@ export class WebrtcService {
   private readonly connections = new Map<string, RTCPeerConnection>();
   private readonly channels = new Map<string, RTCDataChannel>();
   private readonly pendingIce = new Map<string, RTCIceCandidateInit[]>();
-  private readonly openWaiters = new Map<string, Array<() => void>>();
+  private readonly openWaiters = new Map<string, Array<{
+    resolve: () => void;
+    reject: (error: Error) => void;
+  }>>();
 
   onSignal: ((to: string, data: SignalPayload) => void) | null = null;
   onMessage: ((from: string, message: DataChannelMessage) => void) | null = null;
@@ -82,16 +85,29 @@ export class WebrtcService {
       return Promise.resolve();
     }
 
+    if (this.hasFailed(peerId)) {
+      return Promise.reject(new Error('WebRTC 接続に失敗しました。'));
+    }
+
     return new Promise((resolve, reject) => {
       const timer = window.setTimeout(() => {
+        this.removeWaiter(peerId, waiter);
         reject(new Error('WebRTC 接続がタイムアウトしました。'));
       }, timeoutMs);
 
+      const waiter = {
+        resolve: () => {
+          window.clearTimeout(timer);
+          resolve();
+        },
+        reject: (error: Error) => {
+          window.clearTimeout(timer);
+          reject(error);
+        }
+      };
+
       const waiters = this.openWaiters.get(peerId) ?? [];
-      waiters.push(() => {
-        window.clearTimeout(timer);
-        resolve();
-      });
+      waiters.push(waiter);
       this.openWaiters.set(peerId, waiters);
     });
   }
@@ -102,7 +118,7 @@ export class WebrtcService {
     this.channels.delete(peerId);
     this.connections.delete(peerId);
     this.pendingIce.delete(peerId);
-    this.openWaiters.delete(peerId);
+    this.rejectWaiters(peerId, new Error('WebRTC 接続が閉じられました。'));
   }
 
   closeAll(): void {
@@ -137,6 +153,7 @@ export class WebrtcService {
         this.failedPeerIds.update(ids =>
           ids.includes(peerId) ? ids : [...ids, peerId]
         );
+        this.rejectWaiters(peerId, new Error('WebRTC 接続に失敗しました。'));
       }
     });
 
@@ -151,7 +168,7 @@ export class WebrtcService {
       const waiters = this.openWaiters.get(peerId) ?? [];
       this.openWaiters.delete(peerId);
       for (const waiter of waiters) {
-        waiter();
+        waiter.resolve();
       }
     });
 
@@ -162,6 +179,37 @@ export class WebrtcService {
         this.onMessage?.(peerId, message);
       }
     });
+  }
+
+  private hasFailed(peerId: string): boolean {
+    return this.failedPeerIds().includes(peerId) ||
+      this.connections.get(peerId)?.connectionState === 'failed';
+  }
+
+  private removeWaiter(
+    peerId: string,
+    waiter: { resolve: () => void; reject: (error: Error) => void }
+  ): void {
+    const waiters = this.openWaiters.get(peerId);
+    if (!waiters) {
+      return;
+    }
+
+    const remaining = waiters.filter(item => item !== waiter);
+    if (remaining.length === 0) {
+      this.openWaiters.delete(peerId);
+      return;
+    }
+
+    this.openWaiters.set(peerId, remaining);
+  }
+
+  private rejectWaiters(peerId: string, error: Error): void {
+    const waiters = this.openWaiters.get(peerId) ?? [];
+    this.openWaiters.delete(peerId);
+    for (const waiter of waiters) {
+      waiter.reject(error);
+    }
   }
 
   private async flushIce(peerId: string): Promise<void> {

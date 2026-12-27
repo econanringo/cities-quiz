@@ -1,7 +1,7 @@
 import { Service, computed, inject, signal } from '@angular/core';
 import { Municipality } from '../models/municipality';
 import { RoomPlayer, ServerSignalMessage, SignalPayload } from '../models/signal-protocol';
-import { DataChannelMessage } from '../models/match-protocol';
+import { DataChannelMessage, parseDataChannelMessage } from '../models/match-protocol';
 import {
   MatchState,
   continueMatch,
@@ -53,6 +53,7 @@ export class MatchService {
   private unsubscribe: (() => void) | null = null;
   private readonly connectedGuests = new Set<string>();
   private answerTimerId: number | null = null;
+  private signalQueue = Promise.resolve();
 
   constructor() {
     this.webrtc.onSignal = (to, data) => {
@@ -65,7 +66,7 @@ export class MatchService {
       this.connectedGuests.add(peerId);
       const state = this.match();
       if (this.isHost() && state) {
-        this.webrtc.send(peerId, { type: 'state', state: this.withRemainingTime(state) });
+        this.sendToPeer(peerId, { type: 'state', state: this.withRemainingTime(state) });
       }
     };
   }
@@ -126,17 +127,21 @@ export class MatchService {
     this.phase.set('connecting');
     this.error.set('');
 
-    try {
-      await Promise.all(
-        this.players()
-          .filter(player => player.id !== this.localPlayerId())
-          .map(player => this.webrtc.waitUntilOpen(player.id))
-      );
-    } catch {
-      this.phase.set('lobby');
-      this.error.set('WebRTC 接続に失敗しました。ネットワーク環境を確認してください。');
-      return;
-    }
+    await Promise.all(
+      this.players()
+        .filter(player => player.id !== this.localPlayerId())
+        .map(async player => {
+          if (this.webrtc.isOpen(player.id)) {
+            return;
+          }
+
+          try {
+            await this.webrtc.waitUntilOpen(player.id, 3000);
+          } catch {
+            // Direct WebRTC failed; match traffic will use the signaling relay.
+          }
+        })
+    );
 
     this.signal.send({ type: 'start' });
   }
@@ -154,7 +159,7 @@ export class MatchService {
       return;
     }
 
-    this.webrtc.send(this.hostId(), { type: 'pick', municipalityId });
+    this.sendToPeer(this.hostId(), { type: 'pick', municipalityId });
   }
 
   answer(text: string): void {
@@ -170,7 +175,7 @@ export class MatchService {
       return;
     }
 
-    this.webrtc.send(this.hostId(), { type: 'answer', text });
+    this.sendToPeer(this.hostId(), { type: 'answer', text });
   }
 
   continueRound(): void {
@@ -203,8 +208,13 @@ export class MatchService {
     this.error.set('');
     this.hostLeft.set(false);
     await this.loadMunicipalities();
+    this.signalQueue = Promise.resolve();
     this.unsubscribe = this.signal.subscribe(message => {
-      void this.handleSignalMessage(message);
+      this.signalQueue = this.signalQueue
+        .then(() => this.handleSignalMessage(message))
+        .catch(() => {
+          this.error.set('対戦の通信処理に失敗しました。');
+        });
     });
     await this.signal.connect(roomCode);
   }
@@ -283,6 +293,13 @@ export class MatchService {
       case 'signal':
         await this.handleRemoteSignal(message.from, message.data);
         return;
+      case 'relay': {
+        const relayed = parseDataChannelMessage(message.data);
+        if (relayed) {
+          this.handleDataMessage(message.from, relayed);
+        }
+        return;
+      }
       case 'host-left':
         this.hostLeft.set(true);
         this.phase.set('ended');
@@ -308,11 +325,12 @@ export class MatchService {
     if (!this.isHost()) {
       this.phase.set('connecting');
       try {
-        await this.webrtc.waitUntilOpen(this.hostId());
-        this.phase.set('playing');
+        await this.webrtc.waitUntilOpen(this.hostId(), 3000);
       } catch {
-        this.phase.set('ended');
-        this.error.set('ホストとの WebRTC 接続に失敗しました。');
+        // Direct WebRTC failed; wait for match state over the signaling relay.
+      }
+      if (this.phase() === 'connecting') {
+        this.phase.set('playing');
       }
       return;
     }
@@ -377,7 +395,7 @@ export class MatchService {
     if (result.error) {
       this.error.set(result.error);
       if (replyTo) {
-        this.webrtc.send(replyTo, { type: 'error', message: result.error });
+        this.sendToPeer(replyTo, { type: 'error', message: result.error });
       }
       return;
     }
@@ -390,8 +408,29 @@ export class MatchService {
     const published = this.withAnswerClock(this.match(), state);
     this.match.set(published);
     this.phase.set(published.phase === 'finished' ? 'ended' : 'playing');
-    this.webrtc.broadcast({ type: 'state', state: published });
+    this.broadcastMatch({ type: 'state', state: published });
     this.syncAnswerTimer(published);
+  }
+
+  private sendToPeer(peerId: string, message: DataChannelMessage): void {
+    if (this.webrtc.isOpen(peerId)) {
+      this.webrtc.send(peerId, message);
+      return;
+    }
+
+    this.signal.send({
+      type: 'relay',
+      to: peerId,
+      data: message
+    });
+  }
+
+  private broadcastMatch(message: DataChannelMessage): void {
+    for (const player of this.players()) {
+      if (player.id !== this.localPlayerId()) {
+        this.sendToPeer(player.id, message);
+      }
+    }
   }
 
   private withAnswerClock(previous: MatchState | null, next: MatchState): MatchState {

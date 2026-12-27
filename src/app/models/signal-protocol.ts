@@ -27,7 +27,8 @@ export type ClientSignalMessage =
     }
   | { type: 'join'; name: string; roomCode: string }
   | { type: 'start' }
-  | { type: 'signal'; to: string; data: SignalPayload };
+  | { type: 'signal'; to: string; data: SignalPayload }
+  | { type: 'relay'; to: string; data: unknown };
 
 export type ServerSignalMessage =
   | {
@@ -51,6 +52,7 @@ export type ServerSignalMessage =
   | { type: 'peer-left'; peerId: string; players: RoomPlayer[] }
   | { type: 'started' }
   | { type: 'signal'; from: string; data: SignalPayload }
+  | { type: 'relay'; from: string; data: unknown }
   | { type: 'host-left' }
   | { type: 'error'; message: string };
 
@@ -106,6 +108,15 @@ export function parseClientSignalMessage(value: unknown): ClientSignalMessage | 
         type: 'signal',
         to: value['to'],
         data: value['data'] as SignalPayload
+      };
+    case 'relay':
+      if (typeof value['to'] !== 'string' || !isRecord(value['data'])) {
+        return null;
+      }
+      return {
+        type: 'relay',
+        to: value['to'],
+        data: value['data']
       };
     default:
       return null;

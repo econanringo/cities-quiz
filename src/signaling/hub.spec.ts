@@ -76,4 +76,39 @@ describe('SignalingHub', () => {
       message: 'このルームはすでに試合中です。'
     });
   });
+
+  it('relays match messages when a direct channel is unavailable', () => {
+    const hub = new SignalingHub();
+    const host = createPeer(hub);
+    const guest = createPeer(hub);
+
+    hub.handle(host.peer, {
+      type: 'create',
+      name: 'ホスト',
+      questionCount: 5,
+      answerTimeLimitSeconds: 0,
+      roomCode: 'RLY234'
+    });
+    const created = host.messages.find(message => message.type === 'created');
+    if (created?.type !== 'created') {
+      throw new Error('room was not created');
+    }
+
+    hub.handle(guest.peer, {
+      type: 'join',
+      name: 'ゲスト',
+      roomCode: created.roomCode
+    });
+    hub.handle(host.peer, {
+      type: 'relay',
+      to: guest.peer.id,
+      data: { type: 'state', state: { phase: 'picking' } }
+    });
+
+    expect(guest.messages.at(-1)).toEqual({
+      type: 'relay',
+      from: host.peer.id,
+      data: { type: 'state', state: { phase: 'picking' } }
+    });
+  });
 });

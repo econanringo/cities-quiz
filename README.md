@@ -67,7 +67,7 @@ Unit tests use [Vitest](https://vitest.dev/). The production build writes artifa
 - [Angular](https://angular.dev/) 22 with server-side rendering
 - Angular Material for the UI
 - Solo answers stay in the browser
-- Online match state is synchronized over WebRTC data channels; the host is authoritative
+- Online match state is synchronized over WebRTC data channels; the host is authoritative. If a direct connection cannot be opened, the same match messages are relayed through signaling
 - Signaling uses WebSocket locally and Cloudflare Durable Objects in production
 - The production site is deployed to Cloudflare Workers
 
