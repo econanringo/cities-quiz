@@ -49,8 +49,8 @@
       </mat-card>
       <mat-card appearance="filled" class="stat-card">
         <mat-card-content>
-          <small>番号指定</small>
-          <strong>{{ current.phase === 'finished' ? '終了' : picker()?.name }}</strong>
+          <small>先攻</small>
+          <strong>{{ current.phase === 'finished' ? '終了' : starter()?.name }}</strong>
         </mat-card-content>
       </mat-card>
       <mat-card appearance="filled" class="stat-card">
@@ -107,37 +107,13 @@
       @if (current.municipality; as municipality) {
         <mat-card appearance="outlined" class="question-card">
           <mat-card-content>
-            <p>番号 {{ municipality.id }} の市がある都道府県は？</p>
+            <p>この市がある都道府県は？</p>
             <ruby>
               {{ municipality.name }}
               <rt>{{ municipality.readings.join('・') }}</rt>
             </ruby>
           </mat-card-content>
         </mat-card>
-      }
-
-      @if (current.phase === 'picking') {
-        <form class="stack" autocomplete="off" (submit)="submitPick($event)" novalidate>
-          <mat-form-field class="full-width">
-            <mat-label>市の番号（1〜{{ match.municipalityCount() }}）</mat-label>
-            <input
-              #pickInput
-              matInput
-              id="municipality-id"
-              type="number"
-              inputmode="numeric"
-              autocomplete="off"
-              [formField]="pickForm.municipalityId"
-            >
-          </mat-form-field>
-          <button
-            matButton="filled"
-            class="full-width"
-            type="submit"
-            [disabled]="!canPick() || pickForm().invalid()">
-            この番号で出題
-          </button>
-        </form>
       }
 
       @if (showAnswerTimer()) {

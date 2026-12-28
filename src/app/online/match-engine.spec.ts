@@ -3,18 +3,17 @@ import {
   continueMatch,
   createMatchState,
   disconnectPlayer,
-  pickMunicipality,
   submitMatchAnswer,
   timeoutMatchAnswer
 } from './match-engine';
 
-const municipalities = new Map<number, Municipality>([
-  [1, { id: 1, name: '相生市', readings: ['あいおいし'], prefectures: ['兵庫県'] }],
-  [2, { id: 2, name: '愛西市', readings: ['あいさいし'], prefectures: ['愛知県'] }],
-  [3, { id: 3, name: '明石市', readings: ['あかしし'], prefectures: ['兵庫県'] }]
-]);
+const municipalities: Municipality[] = [
+  { id: 1, name: '相生市', readings: ['あいおいし'], prefectures: ['兵庫県'] },
+  { id: 2, name: '愛西市', readings: ['あいさいし'], prefectures: ['愛知県'] },
+  { id: 3, name: '明石市', readings: ['あかしし'], prefectures: ['兵庫県'] }
+];
 
-const lookup = (id: number) => municipalities.get(id);
+const firstUnused = () => 0;
 
 describe('match-engine', () => {
   const players = [
@@ -22,19 +21,30 @@ describe('match-engine', () => {
     { id: 'guest', name: 'ゲスト' }
   ];
 
-  it('rejects a used municipality id', () => {
-    let state = createMatchState(players, 2);
-    state = pickMunicipality(state, 'host', 1, lookup).state;
-    state = submitMatchAnswer(state, 'host', '兵庫').state;
-    state = continueMatch(state).state;
+  it('deals an unused city at the start of a match', () => {
+    const state = createMatchState(players, 2, 0, municipalities, firstUnused);
 
-    const result = pickMunicipality(state, 'guest', 1, lookup);
-    expect(result.error).toBe('その番号はすでに使われています。');
+    expect(state.phase).toBe('answering');
+    expect(state.municipality?.id).toBe(1);
+    expect(state.answererId).toBe('host');
+    expect(state.usedIds).toEqual([1]);
+  });
+
+  it('deals a different unused city on the next round', () => {
+    let state = createMatchState(players, 2, 0, municipalities, firstUnused);
+    state = submitMatchAnswer(state, 'host', '兵庫').state;
+    state = continueMatch(state, municipalities, firstUnused).state;
+
+    expect(state.round).toBe(2);
+    expect(state.municipality?.id).toBe(2);
+    expect(state.usedIds).toEqual([1, 2]);
+    expect(state.starterId).toBe('guest');
+    expect(state.answererId).toBe('guest');
+    expect(state.phase).toBe('answering');
   });
 
   it('moves the answer right after a wrong answer', () => {
-    let state = createMatchState(players, 2);
-    state = pickMunicipality(state, 'host', 1, lookup).state;
+    const state = createMatchState(players, 2, 0, municipalities, firstUnused);
 
     const result = submitMatchAnswer(state, 'host', '東京');
     expect(result.state.phase).toBe('answering');
@@ -43,8 +53,7 @@ describe('match-engine', () => {
   });
 
   it('passes the question when every player answers incorrectly', () => {
-    let state = createMatchState(players, 2);
-    state = pickMunicipality(state, 'host', 1, lookup).state;
+    let state = createMatchState(players, 2, 0, municipalities, firstUnused);
     state = submitMatchAnswer(state, 'host', '東京').state;
     state = submitMatchAnswer(state, 'guest', '大阪').state;
 
@@ -53,20 +62,18 @@ describe('match-engine', () => {
     expect(state.players.every(player => player.score === 0)).toBe(true);
   });
 
-  it('rotates the picker after a round', () => {
-    let state = createMatchState(players, 2);
-    state = pickMunicipality(state, 'host', 1, lookup).state;
+  it('rotates the first answerer after a round', () => {
+    let state = createMatchState(players, 2, 0, municipalities, firstUnused);
     state = submitMatchAnswer(state, 'host', '兵庫県').state;
-    state = continueMatch(state).state;
+    state = continueMatch(state, municipalities, firstUnused).state;
 
     expect(state.round).toBe(2);
-    expect(state.pickerId).toBe('guest');
-    expect(state.phase).toBe('picking');
+    expect(state.starterId).toBe('guest');
+    expect(state.phase).toBe('answering');
   });
 
   it('awards the steal to the next player', () => {
-    let state = createMatchState(players, 1);
-    state = pickMunicipality(state, 'host', 1, lookup).state;
+    let state = createMatchState(players, 1, 0, municipalities, firstUnused);
     state = submitMatchAnswer(state, 'host', '東京').state;
     state = submitMatchAnswer(state, 'guest', '兵庫').state;
 
@@ -76,8 +83,7 @@ describe('match-engine', () => {
   });
 
   it('moves the answer right after a timeout', () => {
-    let state = createMatchState(players, 2, 10);
-    state = pickMunicipality(state, 'host', 1, lookup).state;
+    const state = createMatchState(players, 2, 10, municipalities, firstUnused);
 
     const result = timeoutMatchAnswer(state, 'host');
     expect(result.state.phase).toBe('answering');
@@ -87,8 +93,7 @@ describe('match-engine', () => {
   });
 
   it('passes the question when every player times out', () => {
-    let state = createMatchState(players, 2, 10);
-    state = pickMunicipality(state, 'host', 1, lookup).state;
+    let state = createMatchState(players, 2, 10, municipalities, firstUnused);
     state = timeoutMatchAnswer(state, 'host').state;
     state = timeoutMatchAnswer(state, 'guest').state;
 
@@ -100,9 +105,11 @@ describe('match-engine', () => {
   it('skips a disconnected answerer', () => {
     let state = createMatchState(
       [...players, { id: 'third', name: '三人目' }],
-      1
+      1,
+      0,
+      municipalities,
+      firstUnused
     );
-    state = pickMunicipality(state, 'host', 1, lookup).state;
     state = submitMatchAnswer(state, 'host', '東京').state;
     state = disconnectPlayer(state, 'guest');
 
