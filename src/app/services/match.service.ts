@@ -7,7 +7,6 @@ import {
   continueMatch,
   createMatchState,
   disconnectPlayer,
-  pickMunicipality,
   submitMatchAnswer,
   timeoutMatchAnswer
 } from '../online/match-engine';
@@ -35,7 +34,6 @@ export class MatchService {
   readonly match = signal<MatchState | null>(null);
   readonly error = signal('');
   readonly hostLeft = signal(false);
-  readonly municipalityCount = signal(0);
 
   readonly isHost = computed(() =>
     this.localPlayerId() !== '' && this.localPlayerId() === this.hostId()
@@ -146,22 +144,6 @@ export class MatchService {
     this.signal.send({ type: 'start' });
   }
 
-  pick(municipalityId: number): void {
-    if (this.isHost()) {
-      this.applyHostAction(() =>
-        pickMunicipality(
-          this.requireMatch(),
-          this.localPlayerId(),
-          municipalityId,
-          id => this.municipalityMap.get(id)
-        )
-      );
-      return;
-    }
-
-    this.sendToPeer(this.hostId(), { type: 'pick', municipalityId });
-  }
-
   answer(text: string): void {
     if (this.isHost()) {
       if (this.hasAnswerDeadlinePassed()) {
@@ -183,7 +165,9 @@ export class MatchService {
       return;
     }
 
-    this.applyHostAction(() => continueMatch(this.requireMatch()));
+    this.applyHostAction(() =>
+      continueMatch(this.requireMatch(), this.municipalityList())
+    );
   }
 
   leave(): void {
@@ -228,7 +212,6 @@ export class MatchService {
       this.municipalities.getAll().subscribe({ next: resolve, error: reject });
     });
     this.municipalityMap = new Map(list.map(item => [item.id, item]));
-    this.municipalityCount.set(list.length);
   }
 
   private waitForLobby(): Promise<void> {
@@ -338,7 +321,8 @@ export class MatchService {
     const state = createMatchState(
       this.players(),
       this.questionCount(),
-      this.answerTimeLimitSeconds()
+      this.answerTimeLimitSeconds(),
+      this.municipalityList()
     );
     this.publish(state);
     this.phase.set('playing');
@@ -354,19 +338,6 @@ export class MatchService {
       if (message.type === 'error') {
         this.error.set(message.message);
       }
-      return;
-    }
-
-    if (message.type === 'pick') {
-      this.applyHostAction(() =>
-        pickMunicipality(
-          this.requireMatch(),
-          from,
-          message.municipalityId,
-          id => this.municipalityMap.get(id)
-        ),
-        from
-      );
       return;
     }
 
@@ -508,6 +479,10 @@ export class MatchService {
 
     window.clearTimeout(this.answerTimerId);
     this.answerTimerId = null;
+  }
+
+  private municipalityList(): Municipality[] {
+    return [...this.municipalityMap.values()];
   }
 
   private requireMatch(): MatchState {

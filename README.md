@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Cities Quiz (市クイズ) is a Japanese geography quiz. You identify the prefecture of a Japanese city, either from the city name in solo play or from a city number in an online match.
+Cities Quiz (市クイズ) is a Japanese geography quiz. You identify the prefecture of a Japanese city from the city name, in solo play or in an online match.
 
 Play it at [https://cities-quiz.econanringo.com](https://cities-quiz.econanringo.com).
 
@@ -11,7 +11,7 @@ The app UI is in Japanese. Source code: [github.com/econanringo/cities-quiz](htt
 ## Features
 
 - **Solo play.** Cities from [`public/data/municipalities.json`](public/data/municipalities.json) are shuffled and asked one by one. Type the prefecture name. A trailing 都, 府, or 県 is optional. The result screen shows score and accuracy.
-- **Online rooms.** The host creates a room and shares a 6-character code or invite URL. Two or more players can join. The host sets the number of questions (5, 10, 15, 20, or 30) and an optional answer time limit (1–120 seconds, or unlimited). On each round, the player whose turn it is picks a city by number. Other players answer with the prefecture. A wrong answer passes the chance to the next player.
+- **Online rooms.** The host creates a room and shares a 6-character code or invite URL. Two or more players can join. The host sets the number of questions (5, 10, 15, 20, or 30) and an optional answer time limit (1–120 seconds, or unlimited). Each round shows a city name. Players take turns answering with the prefecture. A wrong answer passes the chance to the next player.
 - **No accounts.** Online play only asks for a display name.
 
 The quiz list currently contains 790 cities. It is for entertainment. Treat the list as unofficial quiz data.

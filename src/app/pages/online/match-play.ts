@@ -48,27 +48,19 @@ export class MatchPlay {
   private readonly router = inject(Router);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
-  readonly pickModel = signal({ municipalityId: '' });
   readonly answerModel = signal({ quizAnswer: '' });
   readonly remainingMs = signal<number | null>(null);
 
   readonly state = computed(() => this.match.match());
 
-  readonly picker = computed(() => {
+  readonly starter = computed(() => {
     const state = this.state();
-    return state?.players.find(player => player.id === state.pickerId) ?? null;
+    return state?.players.find(player => player.id === state.starterId) ?? null;
   });
 
   readonly answerer = computed(() => {
     const state = this.state();
     return state?.players.find(player => player.id === state.answererId) ?? null;
-  });
-
-  readonly canPick = computed(() => {
-    const state = this.state();
-    return !!state &&
-      state.phase === 'picking' &&
-      state.pickerId === this.match.localPlayerId();
   });
 
   readonly canAnswer = computed(() => {
@@ -82,13 +74,6 @@ export class MatchPlay {
     this.canAnswer() && this.remainingSeconds() !== 0
   );
 
-  readonly pickForm = form(this.pickModel, path => {
-    required(path.municipalityId, { message: '番号を入力してください。' });
-    disabled(path.municipalityId, {
-      when: () => !this.canPick()
-    });
-  });
-
   readonly answerForm = form(this.answerModel, path => {
     required(path.quizAnswer, { message: '都道府県名を入力してください。' });
     disabled(path.quizAnswer, {
@@ -96,20 +81,14 @@ export class MatchPlay {
     });
   });
 
-  readonly isMyTurn = computed(() => this.canPick() || this.canAnswer());
+  readonly isMyTurn = computed(() => this.canAnswer());
 
   readonly currentActorId = computed(() => {
     const state = this.state();
-    if (!state) {
+    if (!state || state.phase !== 'answering') {
       return null;
     }
-    if (state.phase === 'picking') {
-      return state.pickerId;
-    }
-    if (state.phase === 'answering') {
-      return state.answererId;
-    }
-    return null;
+    return state.answererId;
   });
 
   readonly winners = computed(() => {
@@ -150,12 +129,11 @@ export class MatchPlay {
 
   readonly turnBanner = computed(() => {
     const state = this.state();
-    if (!state || (state.phase !== 'picking' && state.phase !== 'answering')) {
+    if (!state || state.phase !== 'answering') {
       return null;
     }
 
-    const actor = state.phase === 'picking' ? this.picker() : this.answerer();
-    const actorName = actor?.name ?? '相手';
+    const actorName = this.answerer()?.name ?? '相手';
     const mine = this.isMyTurn();
     const twoPlayer = state.players.length === 2;
     const title = mine
@@ -163,13 +141,9 @@ export class MatchPlay {
       : twoPlayer
         ? '相手のターンです'
         : `${actorName}のターンです`;
-    const detail = state.phase === 'picking'
-      ? (mine
-        ? '番号を指定してください。'
-        : `${actorName}が番号を指定しています。`)
-      : (mine
-        ? '都道府県名を回答してください。'
-        : `${actorName}が回答しています。`);
+    const detail = mine
+      ? '都道府県名を回答してください。'
+      : `${actorName}が回答しています。`;
 
     return { title, detail, mine };
   });
@@ -190,7 +164,6 @@ export class MatchPlay {
     return '試合が終了しました。';
   });
 
-  private readonly pickInput = viewChild<ElementRef<HTMLInputElement>>('pickInput');
   private readonly answerInput = viewChild<ElementRef<HTMLInputElement>>('answerInput');
 
   constructor() {
@@ -205,9 +178,7 @@ export class MatchPlay {
         return;
       }
 
-      if (this.canPick()) {
-        queueMicrotask(() => this.pickInput()?.nativeElement.focus());
-      } else if (this.canAnswer()) {
+      if (this.canAnswer()) {
         queueMicrotask(() => this.answerInput()?.nativeElement.focus());
       }
     });
@@ -234,16 +205,6 @@ export class MatchPlay {
       const timerId = window.setInterval(tick, 200);
       onCleanup(() => window.clearInterval(timerId));
     });
-  }
-
-  submitPick(event: Event): void {
-    event.preventDefault();
-    if (!this.canPick() || this.pickForm().invalid()) {
-      return;
-    }
-
-    this.match.pick(Number(this.pickModel().municipalityId));
-    this.pickModel.set({ municipalityId: '' });
   }
 
   submitAnswer(event: Event): void {

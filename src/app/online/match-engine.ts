@@ -1,7 +1,7 @@
 import { Municipality } from '../models/municipality';
 import { isCorrectPrefecture } from './answer-check';
 
-export type MatchPhase = 'picking' | 'answering' | 'reveal' | 'finished';
+export type MatchPhase = 'answering' | 'reveal' | 'finished';
 
 export interface MatchPlayer {
   id: string;
@@ -33,7 +33,7 @@ export interface MatchState {
   answerRemainingMs: number | null;
   round: number;
   players: MatchPlayer[];
-  pickerId: string;
+  starterId: string;
   answererId: string | null;
   usedIds: number[];
   municipality: Municipality | null;
@@ -51,7 +51,9 @@ export interface MatchActionResult {
 export function createMatchState(
   players: { id: string; name: string }[],
   questionCount: number,
-  answerTimeLimitSeconds = 0
+  answerTimeLimitSeconds = 0,
+  municipalities: readonly Municipality[] = [],
+  random: () => number = Math.random
 ): MatchState {
   const matchPlayers = players.map(player => ({
     id: player.id,
@@ -60,63 +62,26 @@ export function createMatchState(
     connected: true
   }));
 
-  return {
-    questionCount,
-    answerTimeLimitSeconds,
-    answerDeadlineAt: null,
-    answerRemainingMs: null,
-    round: 1,
-    players: matchPlayers,
-    pickerId: matchPlayers[0]?.id ?? '',
-    answererId: null,
-    usedIds: [],
-    municipality: null,
-    phase: 'picking',
-    lastResult: null,
-    attempts: [],
-    attemptedIds: []
-  };
-}
-
-export function pickMunicipality(
-  state: MatchState,
-  playerId: string,
-  municipalityId: number,
-  lookup: (id: number) => Municipality | undefined
-): MatchActionResult {
-  if (state.phase !== 'picking') {
-    return { state, error: 'いまは番号を指定できません。' };
-  }
-
-  if (playerId !== state.pickerId) {
-    return { state, error: '番号を指定できるのは手番の人だけです。' };
-  }
-
-  if (!Number.isInteger(municipalityId) || municipalityId < 1) {
-    return { state, error: '番号は 1 以上の整数で指定してください。' };
-  }
-
-  if (state.usedIds.includes(municipalityId)) {
-    return { state, error: 'その番号はすでに使われています。' };
-  }
-
-  const municipality = lookup(municipalityId);
-  if (!municipality) {
-    return { state, error: 'その番号の市が見つかりません。' };
-  }
-
-  return {
-    state: {
-      ...state,
-      usedIds: [...state.usedIds, municipalityId],
-      municipality,
+  return dealQuestion(
+    {
+      questionCount,
+      answerTimeLimitSeconds,
+      answerDeadlineAt: null,
+      answerRemainingMs: null,
+      round: 1,
+      players: matchPlayers,
+      starterId: matchPlayers[0]?.id ?? '',
+      answererId: null,
+      usedIds: [],
+      municipality: null,
       phase: 'answering',
-      answererId: playerId,
-      attemptedIds: [],
       lastResult: null,
-      attempts: []
-    }
-  };
+      attempts: [],
+      attemptedIds: []
+    },
+    municipalities,
+    random
+  ).state;
 }
 
 export function submitMatchAnswer(
@@ -221,52 +186,43 @@ export function timeoutMatchAnswer(
   };
 }
 
-export function continueMatch(state: MatchState): MatchActionResult {
+export function continueMatch(
+  state: MatchState,
+  municipalities: readonly Municipality[] = [],
+  random: () => number = Math.random
+): MatchActionResult {
   if (state.phase !== 'reveal') {
     return { state, error: 'まだ次の問題へ進めません。' };
   }
 
   if (state.round >= state.questionCount || connectedPlayers(state).length < 2) {
     return {
-      state: {
-        ...state,
-        phase: 'finished',
-        answererId: null,
-        municipality: null,
-        answerDeadlineAt: null,
-        answerRemainingMs: null
-      }
+      state: finishMatch(state)
     };
   }
 
-  const nextPickerId = nextConnectedPlayerId(state, state.pickerId);
-  if (!nextPickerId) {
+  const nextStarterId = nextConnectedPlayerId(state, state.starterId);
+  if (!nextStarterId) {
     return {
-      state: {
-        ...state,
-        phase: 'finished',
-        answererId: null,
-        municipality: null,
-        answerDeadlineAt: null,
-        answerRemainingMs: null
-      }
+      state: finishMatch(state)
     };
   }
 
-  return {
-    state: {
+  return dealQuestion(
+    {
       ...state,
       round: state.round + 1,
-      pickerId: nextPickerId,
+      starterId: nextStarterId,
       answererId: null,
       municipality: null,
-      phase: 'picking',
       attempts: [],
       attemptedIds: [],
       answerDeadlineAt: null,
       answerRemainingMs: null
-    }
-  };
+    },
+    municipalities,
+    random
+  );
 }
 
 export function disconnectPlayer(state: MatchState, playerId: string): MatchState {
@@ -276,19 +232,7 @@ export function disconnectPlayer(state: MatchState, playerId: string): MatchStat
   let nextState: MatchState = { ...state, players };
 
   if (connectedPlayers(nextState).length < 2) {
-    return {
-      ...nextState,
-      phase: 'finished',
-      answererId: null
-    };
-  }
-
-  if (nextState.phase === 'picking' && nextState.pickerId === playerId) {
-    const nextPickerId = nextConnectedPlayerId(nextState, playerId);
-    if (!nextPickerId) {
-      return { ...nextState, phase: 'finished', answererId: null };
-    }
-    nextState = { ...nextState, pickerId: nextPickerId };
+    return finishMatch(nextState);
   }
 
   if (nextState.phase === 'answering' && nextState.answererId === playerId) {
@@ -319,6 +263,58 @@ export function matchWinners(state: MatchState): MatchPlayer[] {
   const ranked = [...state.players].sort((a, b) => b.score - a.score);
   const top = ranked[0]?.score ?? 0;
   return ranked.filter(player => player.score === top);
+}
+
+function dealQuestion(
+  state: MatchState,
+  municipalities: readonly Municipality[],
+  random: () => number
+): MatchActionResult {
+  const unused = municipalities.filter(item => !state.usedIds.includes(item.id));
+  if (unused.length === 0) {
+    return { state: finishMatch(state) };
+  }
+
+  const index = Math.min(unused.length - 1, Math.floor(random() * unused.length));
+  const municipality = unused[index];
+  if (!municipality) {
+    return { state: finishMatch(state) };
+  }
+
+  const starter = state.players.find(player => player.id === state.starterId);
+  const answererId = starter?.connected
+    ? starter.id
+    : nextConnectedPlayerId(state, state.starterId);
+
+  if (!answererId) {
+    return { state: finishMatch(state) };
+  }
+
+  return {
+    state: {
+      ...state,
+      usedIds: [...state.usedIds, municipality.id],
+      municipality,
+      phase: 'answering',
+      answererId,
+      attemptedIds: [],
+      lastResult: null,
+      attempts: [],
+      answerDeadlineAt: null,
+      answerRemainingMs: null
+    }
+  };
+}
+
+function finishMatch(state: MatchState): MatchState {
+  return {
+    ...state,
+    phase: 'finished',
+    answererId: null,
+    municipality: null,
+    answerDeadlineAt: null,
+    answerRemainingMs: null
+  };
 }
 
 function revealRound(
